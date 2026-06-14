@@ -1,0 +1,19 @@
+# Prevent host-built artifacts from leaking into the container build context.
+# The container does its own `pnpm install` and `tsc`/`vite build`. If host
+# node_modules (especially Windows ones) are COPY-ied in, pnpm's symlink graph
+# is clobbered and tsc fails to resolve. Same goes for stale dist outputs.
+**/node_modules
+**/dist
+**/.vite
+**/.next
+**/.turbo
+**/coverage
+**/.DS_Store
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.gitignore
+.vscode
+.idea
+**/*.log

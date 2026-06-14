@@ -1,0 +1,19 @@
+{
+  "name": "@verakis/plugins",
+  "version": "1.0.0",
+  "description": "Verakis plugin loading layer: batch registration with failure isolation and manifest validation.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@verakis/core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}

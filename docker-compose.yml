@@ -1,0 +1,85 @@
+# Verakis production-style stack: postgres + api + web.
+# Postgres uses trust auth so local development never blocks on a password
+# mismatch; if you deploy outside localhost, replace this with scram-sha-256.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: verakis
+      POSTGRES_USER: verakis
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - verakis-pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U verakis -d verakis"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://verakis@postgres:5432/verakis
+      API_PORT: "4000"
+      API_HOST: "0.0.0.0"
+      JWT_SECRET: ${JWT_SECRET:-please-override-this-in-real-deployments-32chars}
+      JWT_EXPIRES_IN: 8h
+      AI_PROVIDER: ${AI_PROVIDER:-deterministic}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_NARRATIVE_MODEL: ${AI_NARRATIVE_MODEL:-claude-sonnet-4-20250514}
+      OUTREACH_RISK_THRESHOLD: "70"
+      CRITICAL_RISK_THRESHOLD: "80"
+      SCHEDULER_ENABLED: "true"
+      NODE_ENV: production
+      # Google Workspace integration (EP2/EP3). Empty disables the feature.
+      # GOOGLE_REDIRECT_URI must match an authorised redirect URI registered
+      # in Google Cloud Console for this OAuth client. Inside docker, the
+      # callback URL must be reachable from the user's browser (host network),
+      # so use the host-published API port (4000) not the container hostname.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:4000/api/v1/integrations/google/callback}
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:5173}
+      # Phase A: refresh tokens are AES-256-GCM encrypted at rest. Override
+      # this in real deployments — current value is a dev placeholder.
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-1111111111111111111111111111111111111111111111111111111111111111}
+      AI_EMAIL_SIGNATURE: ${AI_EMAIL_SIGNATURE:-this is an ai generated email by SageIT}
+      # Verakion v2 — OpenRouter orchestrator + subagents
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      VERAKION_ORCHESTRATOR_MODEL: ${VERAKION_ORCHESTRATOR_MODEL:-anthropic/claude-sonnet-4.5}
+      VERAKION_SUBAGENT_MODEL: ${VERAKION_SUBAGENT_MODEL:-anthropic/claude-haiku-4.5}
+      VERAKION_MAX_AGENT_ITERATIONS: ${VERAKION_MAX_AGENT_ITERATIONS:-8}
+      # Failover LLM: Google Gemini via the OpenAI-compatible endpoint.
+      # When GEMINI_API_KEY is empty Verakion runs OpenRouter-only.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      VERAKION_FALLBACK_MODEL: ${VERAKION_FALLBACK_MODEL:-google/gemini-2.5-flash}
+      LLM_RETRY_MAX_ATTEMPTS: ${LLM_RETRY_MAX_ATTEMPTS:-3}
+      LLM_BACKOFF_BASE_MS: ${LLM_BACKOFF_BASE_MS:-250}
+    ports:
+      - "4000:4000"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_URL: http://localhost:4000
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
+
+volumes:
+  verakis-pgdata:

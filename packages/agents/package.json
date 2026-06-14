@@ -1,0 +1,19 @@
+{
+  "name": "@verakis/agents",
+  "version": "1.0.0",
+  "description": "Verakis built-in agents: morning briefing, drift monitor, anomaly escalation, QBR prep, save playbook, segment health.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@verakis/core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}

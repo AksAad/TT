@@ -1,0 +1,20 @@
+{
+  "name": "@verakis/connectors",
+  "version": "1.0.0",
+  "description": "Verakis built-in connectors: Salesforce, HubSpot, Mixpanel, Zendesk, CSV. Pure adapters with no business logic.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@verakis/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@verakis/audit",
+  "version": "1.0.0",
+  "description": "Verakis audit trail: append-only audit service, in-memory store, event-bus audit attachment.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@verakis/core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}

@@ -1,0 +1,173 @@
+/**
+ * Verakis API entrypoint.
+ * Boots Fastify with CORS, Swagger/OpenAPI, structured error handling,
+ * the auth pre-handler, and all v1 route groups. Graceful shutdown on
+ * SIGINT/SIGTERM stops the scheduler and drains the Postgres pool.
+ */
+import Fastify from "fastify";
+import cors from "@fastify/cors";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
+import { ZodError } from "zod";
+import { VerakisError } from "@verakis/core";
+import { loadConfig } from "./config";
+import { buildContainer } from "./container";
+import { runMigrations, defaultMigrationsDir } from "./db/migrate";
+import { Pool } from "pg";
+import { makeAuthHook } from "./http/auth";
+import { registerAuthRoutes } from "./http/routes/auth-routes";
+import { registerAccountRoutes } from "./http/routes/accounts";
+import { registerOutreachRoutes } from "./http/routes/outreach";
+import { registerTaskRoutes } from "./http/routes/tasks";
+import { registerAgentRoutes } from "./http/routes/agents";
+import { registerBriefingRoutes } from "./http/routes/briefing";
+import { registerReportRoutes } from "./http/routes/reports";
+import { registerIntegrationRoutes } from "./http/routes/integrations";
+import { registerAuditRoutes } from "./http/routes/audit-routes";
+import { registerSettingsRoutes } from "./http/routes/settings";
+import { registerGoogleOAuthRoutes } from "./http/routes/google-oauth";
+import { registerDashboardRoutes } from "./http/routes/dashboard";
+import { registerScheduleRoutes } from "./http/routes/schedule";
+import { registerOutreachDeliveryRoutes } from "./http/routes/outreach-delivery";
+import { registerAuditAiRoutes } from "./http/routes/audit-ai";
+import { registerPrefsRoutes } from "./http/routes/prefs";
+import { registerBulkRoutes } from "./http/routes/bulk";
+import { registerChurnDefinitionRoutes } from "./http/routes/churn-defs";
+import { registerProposalRoutes } from "./http/routes/proposals";
+import { registerApprovalPolicyRoutes } from "./http/routes/approval-policies";
+import { registerConnectorHealthRoutes } from "./http/routes/connector-health";
+import { registerVerakionRoutes } from "./http/routes/verakion";
+import { registerVerakionStreamRoutes } from "./http/routes/verakion-stream";
+import { registerLlmHealthRoutes } from "./http/routes/llm-health";
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  {
+    const migrationPool = new Pool({ connectionString: config.DATABASE_URL });
+    try {
+      const ran = await runMigrations(migrationPool, defaultMigrationsDir());
+      console.log(ran.length ? `Applied migrations: ${ran.join(", ")}` : "Database up to date");
+    } finally {
+      await migrationPool.end();
+    }
+  }
+  const container = await buildContainer(config);
+
+  const app = Fastify({
+    logger: { level: config.NODE_ENV === "production" ? "info" : "debug" },
+    bodyLimit: 25 * 1024 * 1024, // CSV uploads
+  });
+
+  await app.register(cors, { origin: true, credentials: true });
+  await app.register(swagger, {
+    openapi: {
+      info: { title: "Verakis API", version: "1.0.0", description: "Customer Success Intelligence Platform" },
+      servers: [{ url: `http://localhost:${config.API_PORT}` }],
+      components: {
+        securitySchemes: {
+          bearer: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+          apiKey: { type: "apiKey", in: "header", name: "x-api-key" },
+        },
+      },
+      security: [{ bearer: [] }, { apiKey: [] }],
+    },
+  });
+  await app.register(swaggerUi, { routePrefix: "/docs" });
+
+  // Structured error handler: never leak stack traces, always include recovery.
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof VerakisError) {
+      reply.code(err.httpStatus).send({ error: err.toJSON() });
+      return;
+    }
+    if (err instanceof ZodError) {
+      reply.code(400).send({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Request body or query failed validation",
+          details: { issues: err.issues },
+          recovery: "Correct the highlighted fields and retry.",
+          retryable: false,
+        },
+      });
+      return;
+    }
+    req.log.error({ err }, "Unhandled error");
+    reply.code(500).send({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "An unexpected error occurred.",
+        recovery: "Retry the request. If the problem persists, contact your administrator.",
+        retryable: true,
+      },
+    });
+  });
+
+  // Public health endpoint (no auth)
+  app.get("/health", async () => {
+    try {
+      await container.pool.query("SELECT 1");
+      return { status: "ok", time: new Date().toISOString() };
+    } catch (err) {
+      return { status: "degraded", error: (err as Error).message };
+    }
+  });
+
+  // Auth pre-handler for everything under /api/v1 except /auth/login
+  const authHook = makeAuthHook(container);
+  app.addHook("preHandler", async (req, reply) => {
+    if (!req.url.startsWith("/api/v1")) return;
+    if (req.url.startsWith("/api/v1/auth/login")) return;
+    // Google OAuth callback is invoked by Google's redirect (no bearer token);
+    // identity comes from the signed `state` token.
+    if (req.url.startsWith("/api/v1/integrations/google/callback")) return;
+    // Verakion SSE stream verifies its own JWT via ?token= because EventSource
+    // cannot set Authorization headers.
+    if (req.url.startsWith("/api/v1/verakion/stream")) return;
+    await authHook(req, reply);
+  });
+
+  registerAuthRoutes(app, container);
+  registerBriefingRoutes(app, container);
+  registerAccountRoutes(app, container);
+  registerOutreachRoutes(app, container);
+  registerTaskRoutes(app, container);
+  registerAgentRoutes(app, container);
+  registerReportRoutes(app, container);
+  registerIntegrationRoutes(app, container);
+  registerAuditRoutes(app, container);
+  registerSettingsRoutes(app, container);
+  registerGoogleOAuthRoutes(app, container);
+  registerDashboardRoutes(app, container);
+  registerScheduleRoutes(app, container);
+  registerOutreachDeliveryRoutes(app, container);
+  registerAuditAiRoutes(app, container);
+  registerPrefsRoutes(app, container);
+  registerBulkRoutes(app, container);
+  registerChurnDefinitionRoutes(app, container);
+  registerProposalRoutes(app, container);
+  registerApprovalPolicyRoutes(app, container);
+  registerConnectorHealthRoutes(app, container);
+  registerVerakionRoutes(app, container);
+  registerVerakionStreamRoutes(app, container);
+  registerLlmHealthRoutes(app, container);
+
+  const shutdown = async (signal: string): Promise<void> => {
+    app.log.info({ signal }, "Shutting down");
+    container.scheduler.stop();
+    await app.close();
+    await container.pool.end();
+    process.exit(0);
+  };
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+
+  await app.listen({ port: config.API_PORT, host: config.API_HOST });
+  app.log.info(`Verakis API listening on ${config.API_HOST}:${config.API_PORT}`);
+  app.log.info(`API docs: http://localhost:${config.API_PORT}/docs`);
+}
+
+main().catch((err) => {
+  console.error("Fatal:", err);
+  process.exit(1);
+});

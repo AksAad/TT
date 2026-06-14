@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["-y", "pnpm@9", "--filter", "@verakis/web", "exec", "vite", "--port", "3100", "--host", "127.0.0.1"],
+      "port": 3100,
+      "autoPort": false
+    }
+  ]
+}

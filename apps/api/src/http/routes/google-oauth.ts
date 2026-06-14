@@ -1,0 +1,234 @@
+/**
+ * Google OAuth web flow + account-status routes (EP2/EP3 enabler).
+ * /start  → returns the authorization URL the SPA opens
+ * /callback → exchanges code for tokens, stores them, redirects to web app
+ * /status → tells the SPA whether the current user is connected
+ * /disconnect → revokes the stored token set
+ *
+ * Logging contract (Audit-First, CLAUDE.md):
+ *   Every OAuth lifecycle step emits a structured log line under
+ *   `req.log.child({ component: "google_oauth", oauthCorrelationId })` with
+ *   one of these events:
+ *     - oauth.start.issued
+ *     - oauth.callback.received
+ *     - oauth.callback.state_invalid
+ *     - oauth.callback.token_exchange_ok
+ *     - oauth.callback.token_exchange_failed
+ *     - oauth.callback.persist_ok
+ *     - oauth.callback.persist_failed
+ *     - oauth.status.read
+ *     - oauth.disconnect.deleted
+ *   This is what the original bug report was missing — every silent failure
+ *   in this flow now leaves a breadcrumb.
+ */
+import type { FastifyInstance, FastifyBaseLogger } from "fastify";
+import { randomBytes } from "node:crypto";
+import { z } from "zod";
+import jwt from "jsonwebtoken";
+import { Errors } from "@verakis/core";
+import type { Container } from "../../container";
+import { buildAuthUrl, exchangeCodeForTokens } from "../../integrations/google";
+
+interface OauthStatePayload {
+  sub: string;
+  nonce: string;
+  r: string;
+  /** Correlation id surfaced in every log line for this OAuth attempt. */
+  cid: string;
+}
+
+export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): void {
+  app.get("/api/v1/auth/google/status", async (req) => {
+    if (!req.user) throw Errors.unauthorized();
+    const summary = await c.google.status(req.user.id);
+    req.log.info(
+      { component: "google_oauth", event: "oauth.status.read", userId: req.user.id, connected: summary.connected },
+      "google oauth status",
+    );
+    return summary;
+  });
+
+  app.post("/api/v1/auth/google/start", async (req) => {
+    if (!req.user) throw Errors.unauthorized();
+    if (!c.google.available()) {
+      throw Errors.validation("Google integration is not configured", {
+        recovery: "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the API environment.",
+      });
+    }
+    const body = z.object({ returnTo: z.string().default("/") }).parse(req.body ?? {});
+    const cid = randomBytes(8).toString("hex");
+    // Signed state token: identifies the user + carries the SPA return path.
+    // Short-lived so a stale OAuth tab can't grant tokens to the wrong user.
+    const state = jwt.sign(
+      { sub: req.user.id, nonce: cryptoNonce(), r: body.returnTo, cid } satisfies OauthStatePayload,
+      c.config.JWT_SECRET,
+      { expiresIn: "10m" },
+    );
+    req.log.info(
+      {
+        component: "google_oauth",
+        event: "oauth.start.issued",
+        oauthCorrelationId: cid,
+        userId: req.user.id,
+        returnTo: body.returnTo,
+        redirectUri: c.config.GOOGLE_REDIRECT_URI,
+      },
+      "google oauth start",
+    );
+    return {
+      url: buildAuthUrl(
+        {
+          clientId: c.config.GOOGLE_CLIENT_ID,
+          clientSecret: c.config.GOOGLE_CLIENT_SECRET,
+          redirectUri: c.config.GOOGLE_REDIRECT_URI,
+        },
+        state,
+      ),
+    };
+  });
+
+  // OAuth callback. NOTE: this is called by Google's redirect, so the user is
+  // not authenticated via Authorization header. We rely on the signed `state`
+  // token to identify the user.
+  app.get("/api/v1/integrations/google/callback", async (req, reply) => {
+    const q = z.object({ code: z.string(), state: z.string(), error: z.string().optional() }).parse(req.query);
+    if (q.error) {
+      req.log.warn(
+        { component: "google_oauth", event: "oauth.callback.received", outcome: "google_denied", googleError: q.error },
+        "google oauth callback denied by user",
+      );
+      reply.redirect(`${c.config.WEB_BASE_URL}/settings?google_error=${encodeURIComponent(q.error)}`);
+      return;
+    }
+    let payload: OauthStatePayload;
+    try {
+      payload = jwt.verify(q.state, c.config.JWT_SECRET) as OauthStatePayload;
+    } catch (err) {
+      req.log.warn(
+        { component: "google_oauth", event: "oauth.callback.state_invalid", err: (err as Error).message },
+        "google oauth state failed verification",
+      );
+      reply.redirect(`${c.config.WEB_BASE_URL}/settings?google_error=invalid_state`);
+      return;
+    }
+    const cid = payload.cid ?? "no-cid";
+    const log: FastifyBaseLogger = req.log.child({
+      component: "google_oauth",
+      oauthCorrelationId: cid,
+      userId: payload.sub,
+    });
+    log.info({ event: "oauth.callback.received" }, "google oauth callback received");
+
+    let tokens: Awaited<ReturnType<typeof exchangeCodeForTokens>>;
+    try {
+      tokens = await exchangeCodeForTokens(
+        {
+          clientId: c.config.GOOGLE_CLIENT_ID,
+          clientSecret: c.config.GOOGLE_CLIENT_SECRET,
+          redirectUri: c.config.GOOGLE_REDIRECT_URI,
+        },
+        q.code,
+      );
+      log.info(
+        {
+          event: "oauth.callback.token_exchange_ok",
+          scope: tokens.scope,
+          hasEmail: tokens.email !== null,
+          hasRefreshToken: Boolean(tokens.refreshToken),
+        },
+        "google token exchange ok",
+      );
+    } catch (err) {
+      const message = (err as Error).message;
+      log.error({ event: "oauth.callback.token_exchange_failed", err: message }, "google token exchange failed");
+      await recordFailure(c, payload.sub, "token_exchange_failed", message);
+      reply.redirect(`${c.config.WEB_BASE_URL}/settings?google_error=${encodeURIComponent(message)}`);
+      return;
+    }
+
+    // Defensive: token-state user must still exist. If `users.id` was dropped
+    // between /start and /callback, the FK constraint on google_tokens would
+    // surface as an opaque DB error. Detect it explicitly with a clear message.
+    const user = await c.repos.users.get(payload.sub).catch(() => null);
+    if (!user) {
+      log.error({ event: "oauth.callback.persist_failed", reason: "user_not_found" }, "callback user no longer exists");
+      await recordFailure(c, payload.sub, "user_not_found", "Verakis user record missing");
+      reply.redirect(`${c.config.WEB_BASE_URL}/settings?google_error=user_not_found`);
+      return;
+    }
+
+    try {
+      await c.repos.googleTokens.upsert(payload.sub, tokens);
+      log.info({ event: "oauth.callback.persist_ok", email: tokens.email }, "google token persisted");
+    } catch (err) {
+      const message = (err as Error).message;
+      log.error({ event: "oauth.callback.persist_failed", err: message }, "google token persist failed");
+      await recordFailure(c, payload.sub, "persist_failed", message);
+      reply.redirect(`${c.config.WEB_BASE_URL}/settings?google_error=persist_failed`);
+      return;
+    }
+
+    await c.audit.record({
+      actorType: "user",
+      actorId: payload.sub,
+      action: "google.connected",
+      trigger: "oauth_callback",
+      accountId: null,
+      inputs: { scope: tokens.scope, correlationId: cid },
+      outputs: { email: tokens.email },
+      approvalDecision: "not_required",
+      outcome: "success",
+    });
+
+    reply.redirect(`${c.config.WEB_BASE_URL}${payload.r}?google=connected`);
+  });
+
+  app.post("/api/v1/auth/google/disconnect", async (req) => {
+    if (!req.user) throw Errors.unauthorized();
+    await c.repos.googleTokens.delete(req.user.id);
+    req.log.info(
+      { component: "google_oauth", event: "oauth.disconnect.deleted", userId: req.user.id },
+      "google oauth disconnected",
+    );
+    await c.audit.record({
+      actorType: "user",
+      actorId: req.user.id,
+      action: "google.disconnected",
+      trigger: "manual",
+      accountId: null,
+      inputs: {},
+      outputs: {},
+      approvalDecision: "not_required",
+      outcome: "success",
+    });
+    return { connected: false };
+  });
+}
+
+async function recordFailure(
+  c: Container,
+  userId: string,
+  reason: string,
+  details: string,
+): Promise<void> {
+  try {
+    await c.audit.record({
+      actorType: "user",
+      actorId: userId,
+      action: "google.connect.failed",
+      trigger: "oauth_callback",
+      accountId: null,
+      inputs: { reason },
+      outputs: { details },
+      approvalDecision: "not_required",
+      outcome: "failure",
+    });
+  } catch {
+    // Audit write must never mask the original error. Failures here are
+    // already logged via req.log.error in the caller.
+  }
+}
+
+function cryptoNonce(): string {
+  return randomBytes(16).toString("hex");
+}

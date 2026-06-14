@@ -1,0 +1,43 @@
+{
+  "name": "@verakis/api",
+  "version": "1.0.0",
+  "description": "Verakis REST API — modular monolith application layer",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json && node dist/index.js",
+    "start": "node dist/index.js",
+    "migrate": "node dist/db/migrate.js",
+    "seed": "node dist/seed.js",
+    "test": "vitest run",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@verakis/core": "workspace:*",
+    "@verakis/scoring": "workspace:*",
+    "@verakis/ai": "workspace:*",
+    "@verakis/audit": "workspace:*",
+    "@verakis/agents": "workspace:*",
+    "@verakis/connectors": "workspace:*",
+    "@verakis/plugins": "workspace:*",
+    "@fastify/cors": "^9.0.1",
+    "@fastify/swagger": "^8.15.0",
+    "@fastify/swagger-ui": "^4.1.0",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5",
+    "fastify": "^4.28.1",
+    "jsonwebtoken": "^9.0.2",
+    "node-cron": "^3.0.3",
+    "pg": "^8.12.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/jsonwebtoken": "^9.0.6",
+    "@types/node": "^20.14.0",
+    "@types/node-cron": "^3.0.11",
+    "@types/pg": "^8.11.6",
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}

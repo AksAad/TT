@@ -1,0 +1,16 @@
+{
+  "name": "@verakis/core",
+  "version": "1.0.0",
+  "description": "Verakis core domain: entities, domain events, plugin contracts. Zero runtime dependencies.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}
