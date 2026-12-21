@@ -63,6 +63,9 @@ export interface AgentPlan {
 }
 
 export interface LandingSnapshot {
+  localMode: boolean;
+  timeOfDay: string;
+  suggestions: Array<{ label: string; prompt: string }>;
   greeting: string;
   counts: {
     atRiskAccounts: number;
@@ -198,46 +201,41 @@ export function openVerakionStream(
   content: string,
   onEvent: (e: StreamEvent) => void,
 ): { close: () => void } {
-  const token = getToken() ?? "";
-  const url =
-    `${API_BASE}/api/v1/verakion/stream?` +
-    new URLSearchParams({
-      token,
-      content,
-      threadId: threadId ?? "new",
-    }).toString();
-  const es = new EventSource(url);
-  const fire = (type: StreamEvent["type"]) => (msg: MessageEvent) => {
-    try {
-      onEvent({ type, ...JSON.parse(msg.data) } as StreamEvent);
-    } catch {
-      // ignore malformed event
+  const abort = new AbortController();
+  async function read() {
+    const response = await fetch(`${API_BASE}/api/v1/verakion/stream`, {
+      method: "POST", signal: abort.signal,
+      headers: { Authorization: `Bearer ${getToken() ?? ""}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ content, threadId: threadId ?? "new" }),
+    });
+    if (!response.ok || !response.body) {
+      const body = await response.json().catch(() => null);
+      throw new Error(body?.error?.message ?? "Unable to start the conversation.");
     }
-  };
-  es.addEventListener("thread", fire("thread"));
-  es.addEventListener("thinking", fire("thinking"));
-  es.addEventListener("delegating", fire("delegating"));
-  es.addEventListener("subagent_start", fire("subagent_start"));
-  es.addEventListener("subagent_thinking", fire("subagent_thinking"));
-  es.addEventListener("subagent_content", fire("subagent_content"));
-  es.addEventListener("subagent_done", fire("subagent_done"));
-  es.addEventListener("tool_invoke", fire("tool_invoke"));
-  es.addEventListener("tool_result", fire("tool_result"));
-  es.addEventListener("execution_result", fire("execution_result"));
-  es.addEventListener("content", fire("content"));
-  es.addEventListener("done", (msg: MessageEvent) => {
-    fire("done")(msg);
-    es.close();
-  });
-  es.addEventListener("error", (msg: MessageEvent) => {
-    try {
-      onEvent({ type: "error", ...JSON.parse((msg as MessageEvent).data || "{}") } as StreamEvent);
-    } catch {
-      onEvent({ type: "error", message: "Stream connection error" });
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    while (!abort.signal.aborted) {
+      const chunk = await reader.read();
+      if (chunk.done) throw new Error("The connection closed early. Reopen the conversation to check its status.");
+      buffer += chunk.value;
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop()!;
+      for (const frame of frames) {
+        const type = /^event: (.+)$/m.exec(frame)?.[1];
+        const data = /^data: (.+)$/m.exec(frame)?.[1];
+        if (!type || !data || type === "run") continue;
+        onEvent({ ...JSON.parse(data), type } as StreamEvent);
+        if (type === "done" || type === "error") {
+          await reader.cancel();
+          return;
+        }
+      }
     }
-    es.close();
+  }
+  void read().catch((err: Error) => {
+    if (!abort.signal.aborted) onEvent({ type: "error", message: err.message });
   });
-  return { close: () => es.close() };
+  return { close: () => abort.abort() };
 }
 
 export const verakionApi = {
@@ -279,10 +277,26 @@ export const verakionApi = {
    * adds this endpoint this cycle; callers must tolerate a 404 (older messages
    * or older backend) and degrade gracefully.
    */
-  messageTrace: (messageId: string) =>
-    request<MessageTrace>(`/api/v1/verakion/messages/${encodeURIComponent(messageId)}/trace`),
+  messageTrace: async (messageId: string): Promise<MessageTrace> => {
+    const trace = await request<{ items: Array<{
+      kind: string; summary: string | null; subagent: string | null; toolName: string | null;
+      startedAt: string | null; durationMs: number | null;
+      detail: Pick<TraceStep, "arguments" | "phase" | "result" | "links">;
+    }> }>(`/api/v1/verakion/messages/${encodeURIComponent(messageId)}/trace`);
+    return { messageId, steps: trace.items.map((row) => ({
+      ...row.detail, type: row.kind, subagent: row.subagent ?? undefined,
+      toolName: row.toolName ?? undefined, at: row.startedAt ?? undefined,
+      durationMs: row.durationMs ?? undefined,
+      label: row.kind === "tool_invoke" ? row.summary ?? undefined : undefined,
+    })) };
+  },
   /** Cross-account activity feed, reverse-chronological. */
-  activity: () => request<{ items: ActivityEntry[] }>("/api/v1/verakion/activity"),
+  activity: async () => {
+    const feed = await request<{ items: Array<Omit<ActivityEntry, "createdAt"> & {
+      at: string; links: { account?: string };
+    }> }>("/api/v1/verakion/activity");
+    return { items: feed.items.map(item => ({ ...item, createdAt: item.at, link: item.links.account })) };
+  },
   /** Read the current autopilot/autonomy configuration. */
   getAutopilot: () => request<AutopilotConfig>("/api/v1/verakion/autopilot"),
   /** Update autopilot/autonomy configuration. */

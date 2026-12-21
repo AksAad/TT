@@ -14,3 +14,5 @@ Current requirements remain in COMPLETE_PRODUCT_SHEET.md. This log records depen
 |P3|Expansion signals, Slack, Stripe and warehouse adapters are historical opportunities.|After core retention workflow. Define least-privilege manifests and evaluate demand.|
 
 Phase 1 checkpoint. Direct chat bookings run automatically where policy permits. The landing and risk tool limits are removed. Profile all-account reads and migrate to scoped SQL aggregates. The P0 policy item remains open for alternate execution paths, concurrency and other tools.
+
+Stream checkpoint. Local provider supports a limited command set. Expand deterministic intents and contextual references under phase 3. Persisted trace display and disconnected booking labels corrected. Review legacy API clients for the POST transport change.

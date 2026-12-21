@@ -42,3 +42,5 @@ React presents server results. Fastify authenticates requests and invokes domain
 ### Phase 1 evidence
 
 IMPLEMENTED for deterministic briefing behavior, scheduler opt-out and automatic scheduling dispatch on an instructed call with account policy checks. Approval through live Google remains PARTIAL.
+
+IMPLEMENTED for authenticated POST event transport, no-key tool dispatch for risk, exposure, account summaries and explicit ISO-time scheduling, persisted messages and trace reopening. Live generative chat, long-term context and voice remain unverified or missing.

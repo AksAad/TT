@@ -58,7 +58,8 @@ async function main(): Promise<void> {
     bodyLimit: 25 * 1024 * 1024, // CSV uploads
   });
 
-  await app.register(cors, { origin: true, credentials: true });
+  await app.register(cors, { origin: [new URL(config.WEB_BASE_URL).origin, "verakis://workspace",
+    ...(config.NODE_ENV === "production" ? [] : ["http://127.0.0.1:3100", "http://localhost:3100"])] });
   await app.register(swagger, {
     openapi: {
       info: { title: "Verakis API", version: "1.0.0", description: "Customer Success Intelligence Platform" },
@@ -121,9 +122,6 @@ async function main(): Promise<void> {
     // Google OAuth callback is invoked by Google's redirect (no bearer token);
     // identity comes from the signed `state` token.
     if (req.url.startsWith("/api/v1/integrations/google/callback")) return;
-    // Verakion SSE stream verifies its own JWT via ?token= because EventSource
-    // cannot set Authorization headers.
-    if (req.url.startsWith("/api/v1/verakion/stream")) return;
     await authHook(req, reply);
   });
 

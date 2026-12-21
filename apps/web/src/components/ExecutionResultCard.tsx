@@ -149,8 +149,11 @@ export function ExecutionResultCard({
   const subject = pickString(result, ["subject", "title"]);
   const body = pickString(result, ["body", "message", "content"]);
   const showDraft = Boolean(subject && body);
-  const specs = ctasFor(toolName);
-  const usedKeys = new Set<string>();
+  const specs: CtaSpec[] = result.provider === "teams_deeplink"
+    ? [{ key: "event", label: "Open Teams link", external: true, variant: "primary" },
+       { key: "account", label: "View account", external: false }]
+    : ctasFor(toolName);
+  const usedKeys = new Set<string>(result.provider === "teams_deeplink" ? ["meet"] : []);
   const ctas: ReactNode[] = [];
   for (const spec of specs) {
     const href = links[spec.key];

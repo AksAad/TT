@@ -11,3 +11,5 @@
 **Acceptance and tests** Compare exposure with SQL, reopen thread after restart, test cancellation, provider error, empty data, foreign thread, microphone denial and unsupported speech.
 
 **Status** PARTIAL at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.
+
+PARTIAL. Verified bearer POST, local rules using real tools, new thread, saved messages and reopened execution log. Local command example is “Schedule a call with [account] at [ISO timestamp with seconds and zone]”. A connected Google account books within policy. A disconnected account only prepares a link. Live inference and voice outstanding.

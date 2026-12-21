@@ -75,7 +75,7 @@ export function makeAuthHook(container: Container) {
 export function requireRole(minRole: UserRole) {
   return async (req: FastifyRequest): Promise<void> => {
     if (!req.user) throw Errors.unauthorized();
-    if (ROLE_RANK[req.user.role] < ROLE_RANK[minRole]) {
+    if (!Object.hasOwn(ROLE_RANK, req.user.role) || ROLE_RANK[req.user.role] < ROLE_RANK[minRole]) {
       throw Errors.forbidden(`perform this action (requires ${minRole})`);
     }
   };

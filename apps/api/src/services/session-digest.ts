@@ -209,7 +209,7 @@ async function loadActionsSince(
   // agent_executions joined to agent_plans for tool_name + account, filtered to
   // this user's plans and the post-`since` window.
   const execRows = await c.pool.query(
-    `SELECT e.executed_at, p.tool_name, p.arguments, a.id AS account_id, a.name AS account_name
+    `SELECT e.executed_at, e.result, p.tool_name, p.arguments, a.id AS account_id, a.name AS account_name
        FROM agent_executions e
        JOIN agent_plans p ON p.id = e.plan_id
        LEFT JOIN accounts a ON a.id = (p.arguments->>'accountId')::uuid
@@ -223,7 +223,7 @@ async function loadActionsSince(
     out.push({
       at: (r.executed_at as Date).toISOString(),
       kind: classifyActionKind(`verakion.plan.executed.${toolName}`, toolName),
-      title: actionTitle(toolName, (r.account_name as string | null) ?? null),
+      title: r.result?.provider === "teams_deeplink" ? "Prepared a Teams meeting link" : actionTitle(toolName, (r.account_name as string | null) ?? null),
       accountId: (r.account_id as string | null) ?? null,
       accountName: (r.account_name as string | null) ?? null,
     });

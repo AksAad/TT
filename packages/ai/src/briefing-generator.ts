@@ -297,7 +297,7 @@ export function buildDeterministicBriefing(
   }
   if (preparedBits.length > 0) {
     lines.push("");
-    lines.push(`**Already prepared.** ${preparedBits.join(", ")} awaiting your review.`);
+    lines.push(`**Already prepared.** ${preparedBits.join(", ")}${input.prepared ? "" : " awaiting your review"}.`);
   }
 
   // 4. What to act on next.

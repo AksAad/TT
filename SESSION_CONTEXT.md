@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Authenticated stream and local tools
+
+Changed Fastify CORS and auth, Verakion stream and landing, llm/local-provider, web API, execution cards and VerakionPage. Use POST /api/v1/verakion/stream with bearer header and JSON content, threadId optional. Removed query JWT path because request logging could capture private prompts. A deterministic development provider runs existing tool plans and the audited action loop when no chat keys exist. No generated model output in that mode. No cross-thread stream cancellation when adopting the server thread id. Normalized trace payload and activity dates. Upcoming calls require an external event ID. Full build and 221 tests passed. Local HTTP tests confirmed 401, 400, 404 for absent auth, blank content and missing thread, disallowed origin rejection in CORS, six saved messages, three risk trace steps, risk total, named account and disconnected scheduling. Reopened trace in Edge. Next launch desktop workspace and inspect window sizes.
+
 ## Phase 1, automatic scheduling correction
 
 The latest user direction supersedes the interim calendar approval requirement. Explicit scheduling instructions run automatically for authorized users unless a matching policy restricts execution. Changed agent-loop, tools, specialist and coordinator instructions, plan context and Google availability handling. Mock booking, policy, viewer and conflict tests passed within 96 API tests. No live event created. Replaced capped account reads in landing and risk lookup. Isolated health, browser login and briefing verified. SQL reports four at-risk demo accounts totaling $82,500 MRR. No API warnings or exceptions observed. Next implement the desktop renderer and authenticated stream.

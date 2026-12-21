@@ -144,7 +144,7 @@ export class ScheduledCallRepository {
   async listUpcomingForUser(userId: string, fromIso: string, limit = 5): Promise<ScheduledCall[]> {
     const r = await this.pool.query(
       `SELECT * FROM scheduled_calls
-        WHERE created_by = $1 AND start_time >= $2
+        WHERE created_by = $1 AND start_time >= $2 AND external_event_id IS NOT NULL
         ORDER BY start_time ASC
         LIMIT $3`,
       [userId, fromIso, limit],
@@ -196,7 +196,7 @@ export class AuditSummaryRepository {
 
 // ---------------------------------------------------------------------------
 
-export type ThemePreference = "light" | "dark";
+export type ThemePreference = "light";
 
 export interface UserPreferences {
   userId: string;
@@ -215,7 +215,7 @@ export class UserPreferenceRepository {
     }
     const row = r.rows[0];
     // Defensively map any historical "system" rows to "light".
-    const theme: ThemePreference = row.theme === "dark" ? "dark" : "light";
+    const theme: ThemePreference = "light";
     return {
       userId: row.user_id,
       theme,

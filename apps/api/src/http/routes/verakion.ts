@@ -6,7 +6,7 @@
  *   POST   /api/v1/verakion/threads                       create thread
  *   POST   /api/v1/verakion/threads/:id/archive
  *   GET    /api/v1/verakion/threads/:id/messages
- *   POST   /api/v1/verakion/threads/:id/messages          send a user message → agent reply
+ *   POST   /api/v1/verakion/stream                       authenticated chat stream
  *   GET    /api/v1/verakion/plans                         pending plans (optionally filtered)
  *   POST   /api/v1/verakion/plans/:id/approve
  *   POST   /api/v1/verakion/plans/:id/reject
@@ -20,23 +20,22 @@
  *   PUT    /api/v1/verakion/autopilot                     update autopilot settings (cs_manager+)
  *
  * Note: The legacy `POST /api/v1/verakion/chat` regex-routed endpoint was
- * removed — the SSE stream at `GET /api/v1/verakion/stream` is the single
- * chat surface. The remaining `POST /threads/:id/messages` is kept only for
- * the rule-based fallback path used by tests / non-streaming clients and
- * does not route through the LLM orchestrator.
+ * removed — the SSE stream at `POST /api/v1/verakion/stream` is the single
+ * chat surface.
  */
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { Errors } from "@verakis/core";
 import type { Container } from "../../container";
 import { requireRole } from "../auth";
+import { buildLlmProvider } from "../../llm";
 import { listTools } from "../../agents/verakion-tools";
 
 export function registerVerakionRoutes(app: FastifyInstance, c: Container): void {
   // ----- landing -----
   app.get("/api/v1/verakion/landing", async (req) => {
     if (!req.user) throw Errors.unauthorized();
-    return c.verakion.landingSnapshot(req.user.id);
+    return { ...await c.verakion.landingSnapshot(req.user.id), localMode: !buildLlmProvider(c.config).available() };
   });
 
   // ----- tool catalogue -----
@@ -84,7 +83,7 @@ export function registerVerakionRoutes(app: FastifyInstance, c: Container): void
 
   // POST /threads/:id/messages was removed alongside the legacy POST /chat:
   // both routed through the regex-based VerakionService.chat() helper which
-  // is gone. The SSE stream at GET /api/v1/verakion/stream is the only chat
+  // is gone. The SSE stream at POST /api/v1/verakion/stream is the only chat
   // surface; the SPA already uses it.
 
   // ----- plans -----
@@ -251,7 +250,7 @@ async function loadActivityFeed(c: Container, userId: string, limit: number): Pr
       id: `exec:${r.exec_id as string}`,
       at: (r.executed_at as Date).toISOString(),
       kind: activityKind(toolName),
-      title: activityTitle(toolName, accountName),
+      title: result.provider === "teams_deeplink" ? "Prepared a Teams meeting link" : activityTitle(toolName, accountName),
       accountId,
       accountName,
       links: {

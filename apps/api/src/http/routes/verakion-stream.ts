@@ -1,13 +1,11 @@
 /**
  * Verakion v2 — SSE streaming chat endpoint.
  *
- *   GET /api/v1/verakion/stream?threadId=<id|new>&content=<user-text>&token=<jwt>
+ *   POST /api/v1/verakion/stream with bearer authentication and a JSON body.
  *
  * Server-Sent Events because they are one-way (server → browser), survive
  * proxies and intermediaries far better than WebSockets, and the agent loop
- * is naturally streamable. Authentication is via the `token` query parameter
- * because EventSource cannot set request headers — the param is JWT-verified
- * and never logged.
+ * is naturally streamable. Prompts and credentials stay out of URLs.
  *
  * Stream event types (event: name | data: JSON):
  *   thinking            orchestrator is calling the LLM
@@ -36,7 +34,10 @@
  */
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyReply } from "fastify";
-import jwt from "jsonwebtoken";
+import { z } from "zod";
+import { requireRole } from "../auth";
+import { runAgentLoop } from "../../agents/agent-loop";
+import { localProvider } from "../../llm/local-provider";
 import { Errors } from "@verakis/core";
 import type { Container } from "../../container";
 import { buildLlmProvider } from "../../llm";
@@ -44,38 +45,22 @@ import { runOrchestrator } from "../../agents/orchestrator";
 import type { VerakionContext } from "../../agents/verakion-tools";
 import type { NewTraceStep, TraceKind } from "../../repositories/verakion";
 
-interface JwtPayload {
-  sub: string;
-}
-
 export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container): void {
-  app.get("/api/v1/verakion/stream", async (req, reply) => {
-    const q = req.query as { threadId?: string; content?: string; token?: string };
-    if (!q.content) throw Errors.validation("content is required", {});
-    if (!q.token) throw Errors.unauthorized();
-    let payload: JwtPayload;
-    try {
-      payload = jwt.verify(q.token, c.config.JWT_SECRET) as JwtPayload;
-    } catch {
-      throw Errors.unauthorized();
-    }
-    const userId = payload.sub;
-
+  app.post("/api/v1/verakion/stream", { preHandler: requireRole("cs_manager") }, async (req, reply) => {
+    const q = z.object({
+      content: z.string().trim().min(1).max(8000),
+      threadId: z.union([z.literal("new"), z.string().uuid()]).default("new"),
+    }).strict().parse(req.body);
+    const userId = req.user!.id;
     const llm = buildLlmProvider(c.config);
-    if (!llm.available()) {
-      throw Errors.validation(
-        "Verakion v2 is not configured: no LLM provider is available.",
-        {
-          recovery:
-            "Set OPENROUTER_API_KEY and/or GEMINI_API_KEY in the API environment and restart.",
-        },
-      );
-    }
+    const local = !llm.available();
+    const model = local ? localProvider.name : c.config.VERAKION_ORCHESTRATOR_MODEL;
 
     // Resolve or create the chat thread.
     let thread = q.threadId && q.threadId !== "new"
       ? await c.repos.chatThreads.get(userId, q.threadId)
       : null;
+    if (!thread && q.threadId !== "new") throw Errors.notFound("Thread", q.threadId);
     if (!thread) {
       thread = await c.repos.chatThreads.create(userId, autoTitle(q.content));
     }
@@ -87,19 +72,16 @@ export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container)
       content: q.content,
     });
 
-    // Begin SSE. We write headers via reply.raw which bypasses Fastify's
-    // response pipeline, so the CORS plugin's onSend hook does not fire — we
-    // must inject the Access-Control-Allow-Origin header manually to match
-    // the same-origin rules the rest of the API uses.
-    const origin = (req.headers.origin as string | undefined) ?? "*";
+    // Preserve only the CORS headers set by Fastify's origin allowlist.
+    reply.hijack();
     reply.raw.writeHead(200, {
+      "Access-Control-Allow-Origin": reply.getHeader("access-control-allow-origin") ?? "",
+      Vary: "Origin",
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
       Connection: "keep-alive",
       "X-Accel-Buffering": "no",
-      "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Credentials": "true",
-      Vary: "Origin",
+      "X-Content-Type-Options": "nosniff",
     });
     const send = (event: string, data: unknown): void => {
       reply.raw.write(`event: ${event}\n`);
@@ -159,13 +141,18 @@ export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container)
     const startTimes = new Map<string, number>();
 
     try {
-      for await (const ev of runOrchestrator({
+      const events = local ? runAgentLoop({
+        client: localProvider, ctx, model, systemPrompt: "", initialUser: q.content,
+        maxIterations: 2, tools: [], plans: c.repos.agentPlans,
+        executions: c.repos.agentExecutions, audit: c.audit,
+      }) : runOrchestrator({
         c,
         client,
         ctx,
         userText: q.content,
         history,
-      })) {
+      });
+      for await (const ev of events) {
         switch (ev.type) {
           case "iteration_start":
             send("thinking", { phase: activeSubagent ? `${activeSubagent}_thinking` : "thinking" });
@@ -346,7 +333,7 @@ export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container)
       toolCalls: [],
       planId: finalPlanIds[0] ?? null,
       runId,
-      modelVersion: c.config.VERAKION_ORCHESTRATOR_MODEL,
+      modelVersion: model,
     });
     await c.repos.chatThreads.touch(thread.id);
 
@@ -369,7 +356,7 @@ export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container)
         userId,
         userMsg.id,
         q.content.slice(0, 4000),
-        c.config.VERAKION_ORCHESTRATOR_MODEL,
+        model,
         tokensIn,
         tokensOut,
         duration,
@@ -391,7 +378,7 @@ export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container)
     // call. Debounce: only re-summarise every Nth message past the threshold
     // so we don't spend an LLM round-trip on every single turn of a long
     // conversation.
-    void maybeAutoSummariseThread(c, userId, thread.id, client).catch((err) => {
+    if (!local) void maybeAutoSummariseThread(c, userId, thread.id, client).catch((err) => {
       // Best-effort. We log and move on; a missing summary is not user-visible
       // beyond the sidebar.
       console.warn(`auto-summarise thread ${thread.id}: ${(err as Error).message}`);

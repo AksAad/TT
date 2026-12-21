@@ -1,5 +1,5 @@
 /**
- * EP8: per-user UI preferences (theme tri-state + sidebar collapsed state).
+ * EP8: per-user UI preferences (light workspace and sidebar state).
  * Kept on the server so preferences follow the user across devices.
  */
 import type { FastifyInstance } from "fastify";
@@ -17,7 +17,7 @@ export function registerPrefsRoutes(app: FastifyInstance, c: Container): void {
     if (!req.user) throw Errors.unauthorized();
     const body = z
       .object({
-        theme: z.enum(["light", "dark"]).optional(),
+        theme: z.literal("light").optional(),
         sidebarCollapsed: z.boolean().optional(),
       })
       .parse(req.body);

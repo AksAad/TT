@@ -203,6 +203,7 @@ function ChatPanel({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const streamRef = useRef<{ close: () => void } | null>(null);
   const stickToBottomRef = useRef(true);
+  const activeStreamThread = useRef<string | null>(null);
   const eventSeqRef = useRef(0);
 
   // Pre-fill input from "Run Verakion on this account" links etc.
@@ -249,6 +250,7 @@ function ChatPanel({
    * a previous thread's tokens to bleed into another thread's UI.
    */
   const resetTransientState = useCallback(() => {
+    activeStreamThread.current = null;
     streamRef.current?.close();
     streamRef.current = null;
     setBusy(false);
@@ -264,6 +266,8 @@ function ChatPanel({
 
   // Load messages for the currently selected thread (or clear for a new one).
   useEffect(() => {
+    // Adopting the id of a newly opened stream must not cancel that stream.
+    if (currentThreadId && currentThreadId === activeStreamThread.current) return;
     let cancelled = false;
     resetTransientState();
     if (!currentThreadId) {
@@ -363,6 +367,7 @@ function ChatPanel({
       const onEvent = async (e: StreamEvent) => {
         switch (e.type) {
           case "thread":
+            activeStreamThread.current = e.id;
             liveThreadId = e.id;
             if (!currentThreadId) {
               onThreadCreated(e.id);
@@ -410,6 +415,7 @@ function ChatPanel({
             const duration = typeof e.durationMs === "number" ? e.durationMs : null;
             if (liveThreadId) {
               const fresh = await verakionApi.threadMessages(liveThreadId);
+              if (streamRef.current !== stream) return;
               setMessages(fresh.items);
             }
             setStreamingText("");
@@ -430,15 +436,23 @@ function ChatPanel({
           }
           case "error":
             setError(scrubToken(e.message));
+            setInput(text);
+            setMessages(items => items.filter(m => m.id !== optimistic.id));
             setBusy(false);
             break;
         }
       };
 
       streamRef.current?.close();
-      streamRef.current = openVerakionStream(currentThreadId, text, (ev) => {
-        void onEvent(ev);
+      const stream = openVerakionStream(currentThreadId, text, (ev) => {
+        if (streamRef.current !== stream) return;
+        void onEvent(ev).catch(() => {
+          if (streamRef.current !== stream) return;
+          setBusy(false);
+          setError("Could not refresh this thread. Reopen it to check the saved result.");
+        });
       });
+      streamRef.current = stream;
     },
     [busy, currentThreadId, hasPlanInFlight, input, onPlanChange, onThreadCreated],
   );
@@ -486,7 +500,7 @@ function ChatPanel({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void send();
     }
