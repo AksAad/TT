@@ -1,3 +1,4 @@
+import { GoogleAccountService } from "../services/google-account";
 /**
  * Unit tests for the Google integration adapter.
  *
@@ -370,5 +371,56 @@ describe("getBusyIntervals", () => {
   it("throws on non-2xx so the schedule route can warn the user", async () => {
     installFetchMock(() => ({ status: 403, jsonBody: { error: "Forbidden" } }));
     await expect(getBusyIntervals("at", "a", "b")).rejects.toThrow(/403/);
+  });
+});
+
+
+describe("demo connector failure recovery",()=>{
+  it("rejects malformed OAuth, missing calendar access and invalid busy ranges",async()=>{
+    const replies=[{}, {calendars:{primary:{busy:[]}}}, {calendars:{primary:{busy:[{start:"x",end:"y"}]}}}];
+    installFetchMock(()=>({jsonBody:replies.shift()}));
+    await expect(refreshAccessToken(cfg,"mock")).rejects.toThrow(/Invalid/);
+    await expect(getBusyIntervals("mock","a","b",["guest@example.test"])).rejects.toThrow(/permissions/);
+    await expect(getBusyIntervals("mock","a","b")).rejects.toThrow(/verified/);
+  });
+  it("keeps attendee conflicts, reads once more on a short rate limit and never retries writes",async()=>{
+    let count=0;
+    const conflict={start:"2027-03-15T09:00:00Z",end:"2027-03-15T09:30:00Z"};
+    const calls=installFetchMock(()=>++count===2 ? {jsonBody:{calendars:{
+      primary:{busy:[]},"guest@example.test":{busy:[conflict]}}}} : {status:429});
+    expect(await getBusyIntervals("mock","a","b",["guest@example.test"])).toEqual([conflict]);
+    await expect(createGmailDraft("at","a@demo.test","b@demo.test","recap","hello","signature")).rejects.toThrow(/429/);
+    expect(calls).toHaveLength(3);
+  });
+  it("rejects header injection and incomplete draft responses",async()=>{
+    const calls=installFetchMock(()=>({jsonBody:{}}));
+    await expect(createGmailDraft("at","a@demo.test","b@demo.test","hello\r\nCc: c@demo.test","hi","s")).rejects.toThrow(/recipient/);
+    expect(calls).toHaveLength(0);
+    await expect(createGmailDraft("at","a@demo.test","b@demo.test","hello","hi","s")).rejects.toThrow(/Invalid Gmail/);
+  });
+  it("surfaces a timeout without replaying a calendar write",async()=>{
+    const mock=vi.fn(async(_url,options)=>{
+      expect(options.signal).toBeInstanceOf(AbortSignal);
+      throw new DOMException("Deadline exceeded","TimeoutError");
+    });
+    vi.stubGlobal("fetch",mock);
+    await expect(createCalendarEvent("at",{summary:"s",description:"d",attendees:[],startTime:"a",endTime:"b"})).rejects.toThrow(/Deadline/);
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+  it("coalesces expired-token refresh and observes disconnect and reconnect",async()=>{
+    let connected=true;
+    let current={expiresAt:new Date(0),accessToken:"expired",refreshToken:"rt",scope:"openid"};
+    const calls=installFetchMock(()=>({jsonBody:{access_token:"fresh",expires_in:3600,token_type:"Bearer",scope:"openid"}}));
+    const svc=new GoogleAccountService(cfg,{
+      get:async()=>connected?current:null,
+      updateAccess:async(_:string,accessToken:string,expiresAt:Date)=>{current={...current,accessToken,expiresAt};},
+    } as never);
+    expect(await Promise.all([svc.getAccessToken("u"),svc.getAccessToken("u")])).toEqual(["fresh","fresh"]);
+    expect(calls).toHaveLength(1);
+    connected=false;
+    expect((await svc.status("u")).connected).toBe(false);
+    await expect(svc.getAccessToken("u")).rejects.toThrow(/not connected/);
+    connected=true;
+    expect(await svc.getAccessToken("u")).toBe("fresh");
   });
 });

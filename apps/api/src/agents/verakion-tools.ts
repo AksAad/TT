@@ -361,7 +361,7 @@ async function bookingPolicy(ctx: VerakionContext, accountId: string) {
 const meeting = z.object({
   startTime: z.string().datetime({ offset: true }),
   endTime: z.string().datetime({ offset: true }),
-  attendees: z.array(z.string().email()).max(50).default([]),
+  attendees: z.array(z.string().email()).max(49).default([]),
 }).refine(({ startTime, endTime }) =>
   Date.parse(startTime) > Date.now() && Date.parse(endTime) > Date.parse(startTime),
   "Select a future time and a later end time.");
@@ -429,10 +429,11 @@ const scheduleCall: VerakionTool = {
     if (provider === "google") {
       const accessToken = await ctx.c.google.getAccessToken(ctx.userId);
       const { createCalendarEvent, getBusyIntervals } = await import("../integrations/google.js");
-      const busy = await getBusyIntervals(accessToken, times.startTime, times.endTime);
+      const busy = await getBusyIntervals(accessToken, times.startTime, times.endTime, times.attendees);
       if (busy.length) throw new Error("This time conflicts with an existing event. Choose another slot.");
       await authorize();
       const event = await createCalendarEvent(accessToken, {
+        bookingKey: [ctx.userId,accountId,Date.parse(times.startTime)].join("/"),
         summary: `Customer Success Review — ${account.name}`,
         description: String(args.agenda),
         startTime: String(args.startTime),
@@ -755,9 +756,7 @@ export function formatCount(n: number, unit: string): string {
 export function formatPercent(n: number): string {
   if (!Number.isFinite(n)) return "0%";
   const pct = n * 100;
-  if (Math.abs(pct) >= 10) return `${Math.round(pct)}%`;
-  if (Math.abs(pct) >= 1) return `${pct.toFixed(1)}%`;
-  return `${pct.toFixed(1)}%`;
+  return String(Number(pct.toFixed(1)))+"%";
 }
 
 /**

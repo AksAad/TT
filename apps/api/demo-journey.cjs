@@ -57,6 +57,7 @@ async function exercise(c) {
   console.log("Delegation",events.map(e=>e.type));
   assert.ok(events.some(e=>e.type==="subagent_done" && e.result.includes(a.name)));
   assert.ok(events.some(e=>e.type==="final" && e.text.includes(a.name)));
+  await require('./demo-connectors.cjs')({c,userId,threadId},a);
   await app.close();
 }
 

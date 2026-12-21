@@ -20,7 +20,7 @@ import { z } from "zod";
 import { Errors } from "@verakis/core";
 import type { Container } from "../../container";
 import { requireRole } from "../auth";
-import { createCalendarEvent, teamsMeetingDeepLink } from "../../integrations/google";
+import { createCalendarEvent, getBusyIntervals, teamsMeetingDeepLink } from "../../integrations/google";
 
 const CALL_LENGTH_MINUTES = 30;
 const GAP_MINUTES = 30;
@@ -107,7 +107,7 @@ export function registerBulkRoutes(app: FastifyInstance, c: Container): void {
       .object({
         minScore: z.number().min(0).max(100).default(70),
         timezone: z.string().default("UTC"),
-        extraAttendees: z.array(z.string().email()).default([]),
+        extraAttendees: z.array(z.string().email()).max(49).default([]),
       })
       .parse(req.body ?? {});
 
@@ -136,7 +136,7 @@ export function registerBulkRoutes(app: FastifyInstance, c: Container): void {
     for (const score of targets) {
       const account = await c.repos.accounts.get(score.accountId);
       if (!account) continue;
-      const { start, end } = gen.next().value!;
+      let { start, end } = gen.next().value!;
       const subject = `Customer Success Review — ${account.name}`;
       const agenda =
         `Customer success review for ${account.name}.\n\n` +
@@ -146,8 +146,17 @@ export function registerBulkRoutes(app: FastifyInstance, c: Container): void {
         `- Identify improvement areas and next steps\n`;
 
       try {
+        const rule=await c.repos.approvalPolicies.resolve(req.user.id,"schedule.book_call",account.id);
+        if(rule?.mode==="block") throw new Error("Booking blocked by policy.");
         if (accessToken) {
+          for (let i=0; ;i++) {
+            const busy=await getBusyIntervals(accessToken,start.toISOString(),end.toISOString(),body.extraAttendees);
+            if(!busy.length) break;
+            if(i>=5) throw new Error("No available slot in the next six options.");
+            ({start,end}=gen.next().value!);
+          }
           const event = await createCalendarEvent(accessToken, {
+            bookingKey: [req.user.id,account.id,start.getTime()].join("/"),
             summary: subject,
             description: agenda,
             startTime: start.toISOString(),

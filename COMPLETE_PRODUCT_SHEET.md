@@ -69,3 +69,7 @@ Segments computes membership at request time, using 100 minus risk for health, $
 ### Contextual help and visual consistency
 
 Selection explanations reuse the configured Verakion model without tools, or show local rules and saved account data. General pages use neutral glass with semantic risk indicators.
+
+### Demo connectors and automatic scheduling
+
+Authorized schedule_call stays automatic. Google checks primary and supplied calendars before booking. Failures stop the write. A confirmed Google meeting also creates an internal follow-up due the next UTC day. A Teams deep link alone does not create a meeting or follow-up.

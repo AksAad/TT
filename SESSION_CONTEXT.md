@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Demo connectors and automatic scheduling
+
+Google writes have a timeout, booking ID and reminder. Only availability retries a short transient failure. The demo journey includes in-process Gmail delivery, MCP-compatible list/call messages and a fake calendar. Live mail integration remains draft-only.
+
 ## Contextual help and visual consistency
 
 Highlight text on authenticated pages. Alt + I focuses the assistant. Escape dismisses it. Source and recent follow-ups are posted only when asking. Demo mode uses local rules. Dashboard keeps the configured palette.

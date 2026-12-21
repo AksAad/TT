@@ -130,8 +130,11 @@ export class GoogleAccountService {
         if (fresh && fresh.expiresAt.getTime() > Date.now() + 60_000) {
           return fresh.accessToken;
         }
-        const refreshToken = fresh?.refreshToken ?? existing.refreshToken;
+        if (!fresh) throw new Error("Google account disconnected");
+        const refreshToken = fresh.refreshToken;
         const refreshed = await refreshAccessToken(this.cfg, refreshToken);
+        if ((await this.tokens.get(userId))?.refreshToken !== refreshToken)
+          throw new Error("Google connection changed during refresh.");
         await this.tokens.updateAccess(userId, refreshed.accessToken, refreshed.expiresAt);
         return refreshed.accessToken;
       } catch (err) {

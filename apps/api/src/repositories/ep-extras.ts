@@ -109,9 +109,16 @@ export class ScheduledCallRepository {
 
   async insert(call: Omit<ScheduledCall, "id" | "createdAt">): Promise<ScheduledCall> {
     const r = await this.pool.query(
-      `INSERT INTO scheduled_calls
+      `WITH booked AS (INSERT INTO scheduled_calls
          (account_id, outreach_id, provider, external_event_id, start_time, end_time, attendees, agenda, meet_link, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *),
+       follow_up AS (
+         INSERT INTO tasks(account_id,outreach_id,title,description,priority,due_date)
+         SELECT account_id,outreach_id,'Follow up after customer review',
+          'Record decisions and next steps for meeting ' || id::text,'medium',
+          (end_time AT TIME ZONE 'UTC')::date + 1 FROM booked
+         WHERE provider='google' AND external_event_id IS NOT NULL
+       ) SELECT * FROM booked`,
       [
         call.accountId,
         call.outreachId,

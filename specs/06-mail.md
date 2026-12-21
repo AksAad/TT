@@ -11,3 +11,7 @@
 **Acceptance and tests** Test refresh, invalid state, suppression, recipient edits, duplicate delivery, revocation, replies, capped retry and history without live sends.
 
 **Status** PARTIAL at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.
+
+
+
+The demo journey validates an in-memory thread, policy and draft, receives a simulated reply and cancels the linked test task. The live adapter only creates drafts. Live mailbox read, send, suppression and durable reply handling remain outside this demo.

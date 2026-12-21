@@ -7,6 +7,7 @@
  * Google simply return 503 with a recovery hint pointing to /auth/google/start.
  */
 
+import { createHash } from "node:crypto";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 
@@ -64,6 +65,18 @@ export function buildAuthUrl(c: GoogleClientConfig, state: string): string {
   return u.toString();
 }
 
+// Only availability lookups are replayable. Never blindly retry a write after a timeout.
+async function googleRequest(url: string | URL, init: RequestInit, read=false): Promise<Response> {
+  for (let attempt=0; ; attempt++) {
+    const result = await fetch(url,{...init,signal:AbortSignal.timeout(12000)});
+    if (!read || attempt || ![429,502,503,504].includes(result.status)) return result;
+    const seconds=Number(result.headers?.get("retry-after") || "0.25");
+    if (!Number.isFinite(seconds) || seconds>2 || seconds<0) return result;
+    await result.body?.cancel();
+    await new Promise(resolve=>setTimeout(resolve,Math.max(100,seconds*1000)));
+  }
+}
+
 interface RawTokenResponse {
   access_token: string;
   refresh_token?: string;
@@ -93,13 +106,15 @@ export async function exchangeCodeForTokens(c: GoogleClientConfig, code: string)
     redirect_uri: c.redirectUri,
     grant_type: "authorization_code",
   });
-  const res = await fetch(TOKEN_URL, {
+  const res = await googleRequest(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body,
   });
   if (!res.ok) throw new Error(`Google token exchange failed: ${res.status} ${await res.text()}`);
   const t = (await res.json()) as RawTokenResponse;
+  if (!t?.access_token || !Number.isFinite(t.expires_in) || t.expires_in <= 30)
+    throw new Error("Invalid Google token response. Reconnect the account.");
   if (!t.refresh_token) {
     throw new Error("Google did not return a refresh token; re-authorize with prompt=consent");
   }
@@ -120,13 +135,15 @@ export async function refreshAccessToken(c: GoogleClientConfig, refreshToken: st
     refresh_token: refreshToken,
     grant_type: "refresh_token",
   });
-  const res = await fetch(TOKEN_URL, {
+  const res = await googleRequest(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body,
   });
   if (!res.ok) throw new Error(`Google token refresh failed: ${res.status} ${await res.text()}`);
   const t = (await res.json()) as RawTokenResponse;
+  if (!t?.access_token || !Number.isFinite(t.expires_in) || t.expires_in <= 30)
+    throw new Error("Invalid Google token response. Reconnect the account.");
   return {
     accessToken: t.access_token,
     expiresAt: new Date(Date.now() + (t.expires_in - 30) * 1000),
@@ -146,13 +163,16 @@ function buildRfc822(
   body: string,
   signature: string,
 ): string {
+  if ([to,from,subject].some(h=>/[\r\n]/.test(h)) ||
+      ![to,from].every(e=>/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(e)) || !body.trim() || !subject.trim())
+    throw new Error("A single recipient, sender, subject and message are required.");
   const headers = [
     `From: ${from}`,
     `To: ${to}`,
     `Subject: ${subject}`,
     "MIME-Version: 1.0",
     'Content-Type: text/plain; charset="UTF-8"',
-    "Content-Transfer-Encoding: 7bit",
+    "Content-Transfer-Encoding: 8bit",
     "",
   ].join("\r\n");
   // Trailing signature is required per CLAUDE.md (AI disclosure).
@@ -170,13 +190,14 @@ export async function createGmailDraft(
   signature: string,
 ): Promise<{ draftId: string; messageId: string; openUrl: string }> {
   const raw = Buffer.from(buildRfc822(to, fromEmail, subject, body, signature), "utf8").toString("base64url");
-  const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
+  const res = await googleRequest("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ message: { raw } }),
   });
   if (!res.ok) throw new Error(`Gmail draft create failed: ${res.status} ${await res.text()}`);
   const d = (await res.json()) as { id: string; message: { id: string } };
+  if (!d?.id || !d.message?.id) throw new Error("Invalid Gmail response. Check drafts before retrying.");
   return {
     draftId: d.id,
     messageId: d.message.id,
@@ -197,6 +218,7 @@ export interface CalendarEventInput {
   attendees: string[]; // emails
   timezone?: string;
   conferenceRequest?: boolean;
+  bookingKey?: string;
 }
 
 export interface CalendarEventResult {
@@ -217,17 +239,20 @@ export async function createCalendarEvent(
 
   const requestId = `verakis-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   const body = {
+    // A stable Google event ID makes concurrent submissions collide instead of sending duplicate invitations.
+    ...(input.bookingKey && { id: createHash("sha256").update(input.bookingKey).digest("hex") }),
+    reminders: { useDefault: false, overrides: [{method:"popup",minutes:15}] },
     summary: input.summary,
     description: input.description,
     start: { dateTime: input.startTime, timeZone: input.timezone ?? "UTC" },
     end: { dateTime: input.endTime, timeZone: input.timezone ?? "UTC" },
-    attendees: input.attendees.map((email) => ({ email })),
+    attendees: Array.from(new Set(input.attendees.map(a=>a.toLowerCase()))).map((email) => ({ email })),
     conferenceData: input.conferenceRequest === false ? undefined : {
       createRequest: { requestId, conferenceSolutionKey: { type: "hangoutsMeet" } },
     },
   };
 
-  const res = await fetch(url, {
+  const res = await googleRequest(url, {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -241,6 +266,9 @@ export async function createCalendarEvent(
     start: { dateTime: string };
     end: { dateTime: string };
   };
+  if (!e?.id || !e.start?.dateTime || !e.end?.dateTime ||
+      Date.parse(e.start.dateTime)!==Date.parse(input.startTime) || Date.parse(e.end.dateTime)!==Date.parse(input.endTime))
+    throw new Error("Calendar returned an unexpected event. Verify the booking in Calendar.");
   const meet =
     e.hangoutLink ??
     e.conferenceData?.entryPoints?.find((p) => p.entryPointType === "video")?.uri ??
@@ -261,20 +289,23 @@ export async function createCalendarEvent(
 export async function getBusyIntervals(
   accessToken: string,
   fromIso: string,
-  toIso: string
+  toIso: string,
+  participants: string[] = []
 ): Promise<Array<{ start: string; end: string }>> {
-  const res = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
+  const ids=Array.from(new Set(["primary",...participants.map(s=>s.toLowerCase())]));
+  const res = await googleRequest("https://www.googleapis.com/calendar/v3/freeBusy", {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ timeMin: fromIso, timeMax: toIso, items: [{ id: "primary" }] }),
-  });
+    body: JSON.stringify({ timeMin: fromIso, timeMax: toIso, items: ids.map(id=>({id})) }),
+  },true);
   if (!res.ok) throw new Error(`Calendar freeBusy failed: ${res.status} ${await res.text()}`);
-  const j = (await res.json()) as { calendars: { primary: { busy: Array<{ start: string; end: string }> } } };
-  const primary = j.calendars?.primary;
-  if (!Array.isArray(primary?.busy) || ("errors" in primary && primary.errors)) {
-    throw new Error("Calendar availability could not be verified.");
-  }
-  return primary.busy;
+  const j = await res.json() as { calendars?: Record<string,{busy?:Array<{start:string;end:string}>;errors?:unknown[]}> };
+  return ids.flatMap(id=>{
+    const cal=j?.calendars?.[id];
+    if (!Array.isArray(cal?.busy) || cal.errors?.length || cal.busy.some(b=>!(Date.parse(b.start)<Date.parse(b.end))))
+      throw new Error("Calendar availability could not be verified. Check calendar sharing permissions.");
+    return cal.busy;
+  });
 }
 
 // ---------------------------------------------------------------------------

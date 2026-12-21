@@ -50,3 +50,9 @@ P1 revenue history. The risk trend uses current MRR because no contract-value hi
 ### Contextual help and visual consistency
 
 | V06 | Medium | P2 | Select Sessions in Segments | Missing handler and later missing panel ref | Added SelectionAssistant in Layout, attached ref, verified positioning and follow-ups. |
+
+### Demo connectors and automatic scheduling
+
+| V08 | High | P1 | Book from account or bulk with unavailable calendar | schedule route swallowed freeBusy errors. Bulk skipped availability. Neither checked account blocks | Added verified availability, time and account checks, booking keys, reminders, post-call task CTE. Mock booking and replay passed. Inaccessible participant calendars prevent booking. |
+| V09 | High | P1 | Send a follow-up or discover MCP tools | No production mailbox listener or MCP transport | Demo-only coverage in apps/api/demo-connectors.cjs. Production Gmail remains draft-only. |
+| V10 | High | P1 | Expired Google connection or unexpected provider body | google.ts trusted malformed success data and had no timeouts | Guarded token, draft and event responses. Bounded retry only for availability. Vitest passed. |
