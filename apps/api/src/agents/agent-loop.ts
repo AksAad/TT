@@ -381,11 +381,7 @@ async function* runAutoExecution(o: AutoExecOpts): AsyncGenerator<AgentEvent> {
       accountId: (o.proposal.arguments.accountId as string | undefined) ?? null,
       inputs: o.proposal.arguments,
       outputs: result,
-      // 'autonomous' is the FE label; the audit_logs column historically only
-      // accepts approved/rejected/not_required. We pass approved to preserve
-      // schema compatibility and lean on the action name + plan.status row to
-      // disambiguate "you clicked Approve" vs "you instructed".
-      approvalDecision: "approved",
+      approvalDecision: "not_required",
       outcome: "success",
       correlationId: plan.id,
     });
@@ -434,7 +430,7 @@ async function* runAutoExecution(o: AutoExecOpts): AsyncGenerator<AgentEvent> {
       accountId: (o.proposal.arguments.accountId as string | undefined) ?? null,
       inputs: o.proposal.arguments,
       outputs: { error: msg },
-      approvalDecision: "approved",
+      approvalDecision: "not_required",
       outcome: "failure",
       correlationId: plan.id,
     });
@@ -478,9 +474,12 @@ function renderAutoExecResult(
   }
 
   const linkLines: string[] = [];
+  const seen=new Set<string>();
   for (const [key, val] of Object.entries(links)) {
-    if (!val) continue;
-    linkLines.push(`- ${prettyLinkLabel(key, toolName)}: ${val}`);
+    if (!val || seen.has(val)) continue;
+    seen.add(val);
+    const label=result.provider==="teams_deeplink" && key==="event" ? "Open in Teams" : prettyLinkLabel(key, toolName);
+    linkLines.push(`- ${label}: ${val}`);
   }
   if (linkLines.length > 0) {
     parts.push("\nLinks:");

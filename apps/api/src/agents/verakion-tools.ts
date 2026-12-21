@@ -203,15 +203,7 @@ const generateOutreach: VerakionTool = {
 
   async plan(ctx, args) {
     const a = await findAccount(ctx, args.accountId as string, args.accountName as string | undefined);
-    if (!a) {
-      return {
-        preview: `I couldn't find an account matching "${args.accountName ?? args.accountId}".`,
-        rationale: "Unknown account.",
-        confidence: 0,
-        supporting: [],
-        arguments: args,
-      };
-    }
+    if (!a) throw new Error("Specify one matching account before executing this action.");
     const risk = await ctx.c.repos.scores.latest(a.id);
     // Whether the user wants the draft pushed to Gmail (still NOT sent — a Gmail
     // DRAFT only). Defaults false: an in-app draft is always created; the Gmail
@@ -226,7 +218,7 @@ const generateOutreach: VerakionTool = {
       confidence: 0,
       supporting: [a.name, risk?.primaryRiskFactor ?? "no-risk-score"],
       expectedImpact: { metric: "risk_score_delta", estimate: -5, basis: "heuristic", why },
-      arguments: { accountId: a.id, pushToGmail },
+      arguments: { accountId: a.id, pushToGmail, recipient: args.recipient },
     };
   },
 
@@ -240,7 +232,7 @@ const generateOutreach: VerakionTool = {
     const why = buildWhyThisAccount(account, risk);
 
     const links: Record<string, string | null> = {
-      inAppDraft: `/accounts/${accountId}/outreach/${draft.id}`,
+      inAppDraft: `/accounts/${accountId}`,
       account: `/accounts/${accountId}`,
     };
 
@@ -255,14 +247,15 @@ const generateOutreach: VerakionTool = {
         try {
           const accessToken = await ctx.c.google.getAccessToken(ctx.userId);
           const { createGmailDraft } = await import("../integrations/google.js");
-          const recipient = account.championName ?? google.email;
+          const recipient = z.string().email().safeParse(args.recipient);
+          if (!recipient.success) throw new Error("Provide a valid recipient address to mirror this draft");
           const gmail = await createGmailDraft(
             accessToken,
             google.email,
-            recipient,
+            recipient.data,
             draft.subject,
             draft.body,
-            "",
+            ctx.c.config.AI_EMAIL_SIGNATURE,
           );
           links.draftInGmail = gmail.openUrl;
         } catch (err) {
@@ -299,19 +292,15 @@ const createTask: VerakionTool = {
 
   async plan(ctx, args) {
     const a = await findAccount(ctx, args.accountId as string, args.accountName as string | undefined);
-    if (!a) {
-      return {
-        preview: `I couldn't find an account matching "${args.accountName ?? args.accountId}".`,
-        rationale: "Unknown account.",
-        confidence: 0,
-        supporting: [],
-        arguments: args,
-      };
-    }
-    const title = String(args.title ?? `Follow up with ${a.name}`);
-    const priority = (args.priority as string | undefined) ?? "medium";
-    const dueDate = (args.dueDate as string | undefined) ?? defaultDueDate(7);
+    if (!a) throw new Error("Specify one matching account before executing this action.");
+    const title = z.string().trim().min(1).max(250).parse(args.title ?? `Follow up with ${a.name}`);
+    const priority = z.enum(["low","medium","high","critical"]).parse(args.priority ?? "medium");
+    const dueDate = z.string().date().parse(args.dueDate ?? defaultDueDate(7));
+    const rule=await ctx.c.repos.approvalPolicies.resolve(ctx.userId,"task.create",a.id);
+    if(rule?.mode==="block") throw new Error("Task creation blocked by policy.");
     return {
+      needsReview: rule?.mode==="always_require" || rule?.mode==="require_each" ||
+        (rule?.mode==="approve_once" && !rule.budgetRemaining),
       preview: `Creating a ${priority} priority task on **${a.name}**:\n\n"${title}"\nDue ${formatDate(dueDate)}.`,
       rationale: "Scheduled follow-up.",
       confidence: 0,
@@ -328,6 +317,11 @@ const createTask: VerakionTool = {
 
   async execute(ctx, args) {
     const accountId = String(args.accountId);
+    const rule=await ctx.c.repos.approvalPolicies.resolve(ctx.userId,"task.create",accountId);
+    if(rule?.mode==="block") throw new Error("Task creation blocked by policy.");
+    if(!ctx.approvedByUser && rule && (rule.mode==="always_require" || rule.mode==="require_each" ||
+       (rule.mode==="approve_once" && await ctx.c.repos.approvalPolicies.consumeBudget(rule.id)===null)))
+      throw new Error("Task policy requires review.");
     const task = await ctx.c.services.tasks.create({
       accountId,
       title: String(args.title),
@@ -372,15 +366,7 @@ const scheduleCall: VerakionTool = {
   requiresApproval: false,
 
   async plan(ctx, args) {
-    let accountId = args.accountId as string | undefined;
-    if (!accountId && typeof args.accountName === "string" && args.accountName.trim()) {
-      const name = args.accountName.trim();
-      const matches = await ctx.c.repos.accounts.list({ search: name, pageSize: 5 });
-      const exact = matches.items.filter((a) => a.name.toLowerCase() === name.toLowerCase());
-      if (matches.total === 1) accountId = matches.items[0].id;
-      else if (matches.total <= 5 && exact.length === 1) accountId = exact[0].id;
-    }
-    const a = accountId && await ctx.c.repos.accounts.get(accountId);
+    const a = await findAccount(ctx,args.accountId as string,args.accountName as string | undefined);
     if (!a) throw new Error("Specify a single matching account to schedule a call.");
     const { needsReview } = await bookingPolicy(ctx, a.id);
     const start = String(args.startTime ?? defaultCallStart());
@@ -589,7 +575,7 @@ export function listTools(): Array<{ name: string; description: string; requires
   return ALL.map((t) => ({
     name: t.name,
     description: t.description,
-    requiresApproval: t.requiresApproval,
+    requiresApproval: !readOnlyTools().has(t.name) && t.requiresApproval,
   }));
 }
 
@@ -680,15 +666,12 @@ export function subagentLabel(subagent: string): string {
 // ----- helpers --------------------------------------------------------------
 
 async function findAccount(ctx: VerakionContext, id?: string, name?: string) {
-  if (id) {
-    const a = await ctx.c.repos.accounts.get(id);
-    if (a) return a;
-  }
-  if (name) {
-    const all = (await ctx.c.repos.accounts.list({ search: name, pageSize: 5 })).items;
-    return all[0] ?? null;
-  }
-  return null;
+  if (id) return ctx.c.repos.accounts.get(id);
+  if (!name?.trim()) return null;
+  const term = name.trim().toLowerCase();
+  const matches = (await ctx.c.repos.accounts.all()).filter(a=>a.name.toLowerCase().includes(term));
+  const exact = matches.filter(a=>a.name.toLowerCase()===term);
+  return exact.length===1 ? exact[0] : matches.length===1 ? matches[0] : null;
 }
 
 /**

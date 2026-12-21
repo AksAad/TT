@@ -10,10 +10,16 @@ The desktop app uses the recovered React renderer and Fastify API. Run the follo
 
 ## Scheduling
 
-An authorized scheduling command runs automatically by default. The local adapter recognizes `Schedule a call with [account] at [ISO timestamp]` with seconds and explicit time zone. It uses a 30-minute duration. The provider checks the primary calendar before insertion. Explicit review, block and budget policies still apply. Google sends updates to supplied attendees. A Teams link alone does not create a meeting. Do not test against a customer calendar.
+An authorized scheduling command runs automatically by default. The local adapter recognizes `Schedule a call with [account] at [ISO timestamp]` with seconds and explicit time zone. It uses a 30-minute duration. The provider checks primary and supplied participant calendars before insertion. If sharing permissions prevent checking a participant, no event is created. Explicit review, block and budget policies still apply. Google sends updates to supplied attendees. A Teams link alone does not create a meeting. Do not test against a customer calendar.
 
 ## Verification
 
 Use `pnpm test` with a dedicated DATABASE_URL. For the desktop check, start the seeded local API with external providers disabled and set VERAKIS_TEST_EMAIL and VERAKIS_TEST_PASSWORD in the test shell. Run `pnpm test:desktop`. This creates a local conversation and uses a disposable Electron profile.
 
-The renderer runs under a custom protocol with a fixed loopback API, local fonts and restricted links. The current development build does not include signed installers, native microphone access or the Google authorization handoff.
+The renderer runs under a custom protocol with a fixed loopback API, local fonts and restricted links. The current development build does not include signed installers or the Google authorization handoff. Windows uses a sandboxed preload and a fixed .NET Framework speech helper. Dictation begins after microphone consent and stops after one minute. Stop and edit the transcript before sending. Browser speech support depends on local platform settings.
+
+## Workspace checks
+
+With an isolated test API and VERAKIS_DEMO_TEST=1, run node apps/desktop/workflows.test.cjs, node apps/desktop/workspace.test.cjs and on Windows node apps/desktop/voice.test.cjs. These create synthetic workflow and conversation history. The voice test uses synthesized input and briefly plays speech. Run node apps/api/demo-journey.cjs from the root with a loopback PostgreSQL URL and database creation privileges for an isolated decline, delegation and connector replay.
+
+In local mode, try “Create task for Acme Robotics: Check adoption due 2027-03-01”, “Draft outreach for Acme Robotics”, “What do you remember?” or “Brief me on Acme Robotics”.

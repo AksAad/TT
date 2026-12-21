@@ -56,3 +56,9 @@ P1 revenue history. The risk trend uses current MRR because no contract-value hi
 | V08 | High | P1 | Book from account or bulk with unavailable calendar | schedule route swallowed freeBusy errors. Bulk skipped availability. Neither checked account blocks | Added verified availability, time and account checks, booking keys, reminders, post-call task CTE. Mock booking and replay passed. Inaccessible participant calendars prevent booking. |
 | V09 | High | P1 | Send a follow-up or discover MCP tools | No production mailbox listener or MCP transport | Demo-only coverage in apps/api/demo-connectors.cjs. Production Gmail remains draft-only. |
 | V10 | High | P1 | Expired Google connection or unexpected provider body | google.ts trusted malformed success data and had no timeouts | Guarded token, draft and event responses. Bounded retry only for availability. Vitest passed. |
+
+### Phase 2 acceptance
+
+| V11 | High | P1 | Ask chat to act on a partial name | findAccount took first search result. Gmail mirror attempted a contact name or fallback sender | Require one matching account, reject invalid dates, require explicit Gmail recipient. Isolated task, ambiguity and draft checks passed. |
+| V12 | High | P1 | Schedule a call with a toISOString() timestamp | Local regex allowed whole seconds only | Added fractional seconds and disconnected Google regression. |
+| V13 | High | P1 | Agents → Segment Health → Run now, then view published Segments | packages/agents/src/segment-health.ts filtered red only before writing segment_reports. Initial observation also inferred deterioration without a baseline | Include scores above 39 and wait for a prior observation. Agent regression test and four seeded totals verified. Earlier snapshots remain historical. |

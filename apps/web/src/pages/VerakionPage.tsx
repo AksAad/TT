@@ -1,3 +1,6 @@
+import { formatDuration } from "../lib/format";
+import { useQuery } from "../hooks/useQuery";
+import { ErrorPanel } from "../components/ErrorPanel";
 import { useVoice } from "../lib/voice";
 import { Operations } from "../components/Operations";
 /**
@@ -113,12 +116,12 @@ function PlanCard({
   return (
     <div className="plan-card">
       <div className="plan-card-head">
-        <div className="plan-card-title">{plan.toolName}</div>
+        <div className="plan-card-title">{plan.toolName.replace(/_/g, " ")}</div>
         <div className="plan-card-meta">
           <span className={`plan-status plan-status-${plan.status}`}>{plan.status.replace(/_/g, " ")}</span>
         </div>
       </div>
-      <div className="plan-preview">{plan.preview}</div>
+      <div className="plan-preview"><Markdown text={plan.preview} /></div>
       {plan.rationale && (
         <p className="muted" style={{ margin: "0 0 8px", fontSize: 12 }}>{plan.rationale}</p>
       )}
@@ -305,6 +308,8 @@ function ChatPanel({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         textareaRef.current?.focus();
+      } else if (e.key === "Escape" && voice.playing) {
+        voice.stop();
       } else if (e.key === "Escape" && busy && streamRef.current) {
         streamRef.current.close();
         streamRef.current = null;
@@ -318,7 +323,7 @@ function ChatPanel({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy]);
+  }, [busy,voice.playing,voice.stop]);
 
   useEffect(() => () => streamRef.current?.close(), []);
 
@@ -599,7 +604,7 @@ function ChatPanel({
                   {/* Re-openable execution trace for past assistant messages. */}
                   {m.role === "assistant" && isPersisted && <ExecutionLog messageId={m.id} />}
                   {isLastAssistant && !busy && runDurationMs !== null && (
-                    <span className="turn-duration">Completed in {runDurationMs} ms</span>
+                    <span className="turn-duration">Completed in {formatDuration(runDurationMs)}</span>
                   )}
                   {/* Contextual follow-up chips below the latest assistant turn. */}
                   {isLastAssistant && landing && !landing.localMode && !busy && lastTurn && (
@@ -796,11 +801,10 @@ function ApprovalsPanel({ refreshKey }: { refreshKey: number }) {
 }
 
 function ToolsPanel() {
-  const [items, setItems] = useState<Array<{ name: string; description: string }> | null>(null);
-  useEffect(() => {
-    verakionApi.tools().then((r) => setItems(r.items));
-  }, []);
-  if (items === null) return <Loading label="Loading tools" />;
+  const {data,error,refetch}=useQuery(()=>verakionApi.tools());
+  if(error) return <ErrorPanel error={error} onRetry={refetch}/>;
+  const items=data?.items;
+  if (!items) return <Loading label="Loading tools" />;
   if (items.length === 0) {
     return <Empty label="No tools registered" hint="Tool registry will populate once the orchestrator emits its capability manifest." />;
   }
@@ -809,6 +813,8 @@ function ToolsPanel() {
       {items.map((t) => (
         <div key={t.name} className="panel" style={{ margin: 0 }}>
           <code>{t.name}</code>
+          <small> · {["schedule_call","create_task"].includes(t.name) ? "Automatic within policy" :
+            t.name==="generate_outreach" ? "Automatic draft only" : "Read only"}</small>
           <p className="muted" style={{ margin: "6px 0 0 0", fontSize: 12 }}>{t.description}</p>
         </div>
       ))}

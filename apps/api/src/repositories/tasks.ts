@@ -90,7 +90,9 @@ export class TaskRepository {
          crm_sync_status = COALESCE($8, crm_sync_status),
          crm_external_id = COALESCE($9, crm_external_id),
          updated_at = now()
-       WHERE id = $1 RETURNING *`,
+       WHERE id = $1 AND NOT EXISTS (
+         SELECT FROM workspace_workflows w WHERE w.id=tasks.workflow_id AND w.canceled_at IS NOT NULL
+       ) RETURNING *`,
       [
         id,
         fields.title ?? null,

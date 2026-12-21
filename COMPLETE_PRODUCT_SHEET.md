@@ -10,8 +10,8 @@ Verakis helps a Customer Success manager find likely churn, identify causes and 
 |1 Sign-in|IMPLEMENTED|Password login verified using the isolated fixture.|
 |2 Chat|PARTIAL|New, list, archive, search, reload threads, context summaries, structured streaming, account references, live tool steps, past trace, errors and retries. Ask about risk, reasons, exposure, next actions, recent communications and pending approvals.|
 |2 Desktop workspace|IMPLEMENTED|Chat-first signed-in route, light materials, visible composer, briefing disclosure, account suggestions, title and summary search, restored threads, recorded execution details and links to all nine areas. Tested in Electron.|
-|2 Voice|NOT IMPLEMENTED|Permission, editable interim and final transcript, stop, errors and unsupported states via replaceable speech adapter.|
-|2 Verakion operations|PARTIAL|Approvals, rejection and edits, tasks, playbook initiation, workflows, inspect/manage memory and tool execution.|
+|2 Voice|IMPLEMENTED (Windows demo)|Permission, editable interim and final transcript, stop, errors and unsupported states via replaceable speech adapter.|
+|2 Verakion operations|IMPLEMENTED (demo)|Seven views, including tasks, automated playbooks, progress, approval decisions, memory and tool execution.|
 |3 Agent directory and crews|PARTIAL|Ten crews and fifteen agents in specs/03-crews.md. Directory, detail, capabilities, tools, status, history and observability must reflect actual runs.|
 |3 Coordination|PARTIAL|Delegation, persistent shared context, memory, goals, A2A, events, trace, retries, approval and failure handling.|
 |3 MCP and goal engine|NOT IMPLEMENTED|Discoverable permissioned tool registry, goals and workflow plugins.|
@@ -19,9 +19,9 @@ Verakis helps a Customer Success manager find likely churn, identify causes and 
 |4 Accounts|PARTIAL|ID, name, MRR, renewal date, industry, plan, health score, CS owner, champion, decision maker, last activity. Search, sort, filter, segment. Detail combines revenue, contacts, stakeholders, usage, engagement, support, communications, meetings, diagnosis, next actions, playbooks, tasks, workflows, timeline and audit.|
 |4 Risk engine|IMPLEMENTED|Weighted product, support and relationship contributions, missing-signal normalization, category boundaries and counterfactuals. Tested in packages/scoring.|
 |4 Health and revenue|PARTIAL|Configurable health distinct from risk. Include usage, engagement, support, sentiment, renewal, billing, stakeholders and history. Explain missing inputs. Sum actual MRR, annualize recurring MRR by 12, separate exposure from measured recovery.|
-|4 Segments|PARTIAL|Dynamic criteria, custom filters, saved definitions, distribution of revenue and risk.|
+|4 Segments|IMPLEMENTED|Dynamic criteria, custom filters, saved definitions, distribution of revenue and risk.|
 |5 Dashboard|PARTIAL|Executive summary, health distribution, ranked risks, ARR at risk, renewals, recovery, agent and workflow activity.|
-|5 Reports|PARTIAL|Executive, churn, risk, revenue, health, agent performance, workflow effectiveness, drift and measured recovery outcomes.|
+|5 Reports|IMPLEMENTED (demo)|Executive, churn, risk, revenue, health, agent performance, workflow effectiveness, drift and measured recovery outcomes.|
 |5 Operations|PARTIAL|Approval inbox, tasks, reminders, activity timelines and ownership. No synthetic activity.|
 |6 Integrations|PARTIAL|Google consent/callback, encrypted tokens, refresh, reconnect, disconnect/revoke, scope management. CSV and extensible CRM, usage and support adapters.|
 |6 Live Google and model validation|BLOCKED|Authorized test accounts and provider configuration required for live verification. Local adapters must identify themselves.|
@@ -44,7 +44,7 @@ React presents server results. Fastify authenticates requests and invokes domain
 
 IMPLEMENTED for deterministic briefing behavior, scheduler opt-out and automatic scheduling dispatch on an instructed call with account policy checks. Approval through live Google remains PARTIAL.
 
-IMPLEMENTED for authenticated POST event transport, no-key tool dispatch for risk, exposure, account summaries and explicit ISO-time scheduling, persisted messages and trace reopening. Live generative chat, long-term context and voice remain unverified or missing.
+IMPLEMENTED for authenticated POST event transport, no-key tool dispatch for risk, exposure, account summaries and explicit ISO-time scheduling, persisted messages and trace reopening. Saved memory and Windows voice verified with fixtures. Live model and physical mic checks remain outstanding.
 
 IMPLEMENTED for gross exposure in chat, briefing, dashboard and reports. Amber and red each contribute full MRR. The 14-day series uses the last recorded score per UTC day at current MRR, omitting days without any prior scores. Historical contract values and recovery attribution remain NOT IMPLEMENTED.
 
@@ -73,3 +73,7 @@ Selection explanations reuse the configured Verakion model without tools, or sho
 ### Demo connectors and automatic scheduling
 
 Authorized schedule_call stays automatic. Google checks primary and supplied calendars before booking. Failures stop the write. A confirmed Google meeting also creates an internal follow-up due the next UTC day. A Teams deep link alone does not create a meeting or follow-up.
+
+### Phase 2 acceptance
+
+Local chat handles task creation and draft preparation without a second click. Unclear account matches cause no write. The Tools view shows the action policy. A confirmed Google booking generates a task, while offline scheduling prepares a link. Memory recall is scoped to the user. Review eligibility for task and calendar actions comes from explicit account policies.

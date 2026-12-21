@@ -238,6 +238,7 @@ export interface DriftReport {
 export type SegmentDimension = "industry" | "geography" | "plan_tier" | "contract_size";
 
 export interface SegmentReport {
+  previousAvgRiskScore: number | null;
   id: string;
   dimension: SegmentDimension;
   segmentValue: string;

@@ -1,5 +1,11 @@
 # Verakis session context
 
+## Phase 2 acceptance
+
+Verification included 228 package tests, Electron smoke, workspace and speech regressions, and a disposable account decline and demo connector journey. Published segment totals now use the same exposure definition as Reports. See QA_REPORT.md for limits and ISSUE_REGISTER.md for failure paths.
+
+Branch codex/verakis-desktop. Launch with pnpm.cmd dev:desktop against the configured API on 127.0.0.1:4000. Local preview at http://127.0.0.1:3100. Use apps/desktop/README.md for demo commands. The newest results in QA_REPORT.md supersede the historical recovery checkpoints.
+
 ## Demo connectors and automatic scheduling
 
 Google writes have a timeout, booking ID and reminder. Only availability retries a short transient failure. The demo journey includes in-process Gmail delivery, MCP-compatible list/call messages and a fake calendar. Live mail integration remains draft-only.
@@ -24,7 +30,7 @@ Migration 010 adds workspace_workflows and tasks.workflow_id. Verified a saved p
 
 Checked the desktop at 960 × 640. Reopen with pnpm.cmd dev:desktop against localhost API. Baseline gaps tracked in ISSUE_REGISTER.md.
 
-## Current milestone, desktop foundation and first chat flows
+## Earlier milestone, desktop foundation and first chat flows
 
 On 2026-12-21 (workstation date), added apps/desktop/main.cjs and smoke.cjs, package scripts, Electron, Playwright Core and local Geist. Updated apps/web entry, CSS, theme, preferences, session client, Markdown, Layout, login, history, VerakionPage, pipeline and VerakisMark. Reused recovered routes and components. Superseded dark styles and removed the hardcoded login hint. A user must sign in at the start of each desktop session. The session token survives reload in sessionStorage and is cleared on logout. The first authenticated screen is Verakion. The desktop loads verakis://workspace/ with an independent API at http://127.0.0.1:4000. See apps/desktop/README.md.
 

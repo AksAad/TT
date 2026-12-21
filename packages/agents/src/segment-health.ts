@@ -5,18 +5,13 @@
  * plan tier, and contract size, and save SegmentReports.
  * Schedule: Mondays at 08:00.
  *
- * MVP heuristic (documented): no prior segment averages are available through
- * AgentServices yet, so previousAvgRiskScore is null and `deteriorating` is
- * approximated as avgRiskScore > 55 (upper-amber). Replace with a true
- * week-over-week comparison once ReportWriter exposes prior reports.
+ * ReportWriter adds historical comparison when a prior observation exists.
  */
 
 import { RISK_THRESHOLDS } from "@verakis/core";
 import type { Account, AgentContext, AgentPlugin, AgentResult, AgentRun, AuditLog, SegmentReport } from "@verakis/core";
 import type { AgentConfig } from "./config";
 import { agentManifest, bestEffortRollback, buildAudit, publishAgentCompleted, requireServices } from "./support";
-
-const DETERIORATING_AVG_THRESHOLD = 55;
 
 const DIMENSIONS: Array<{ dimension: SegmentReport["dimension"]; key: (a: Account) => string | null }> = [
   { dimension: "industry", key: (a) => a.industry },
@@ -59,7 +54,7 @@ export class SegmentHealthAgent implements AgentPlugin {
         const avgRiskScore =
           memberScores.length > 0 ? Math.round((memberScores.reduce((sum, s) => sum + s, 0) / memberScores.length) * 100) / 100 : 0;
         const mrrAtRisk = members
-          .filter((a) => (scoreByAccount.get(a.id) ?? 0) > RISK_THRESHOLDS.amberMax)
+          .filter((a) => (scoreByAccount.get(a.id) ?? 0) > RISK_THRESHOLDS.greenMax)
           .reduce((sum, a) => sum + a.mrr, 0);
 
         reports.push({
@@ -69,7 +64,7 @@ export class SegmentHealthAgent implements AgentPlugin {
           avgRiskScore,
           previousAvgRiskScore: null, // No historical segment averages available yet (see header note).
           mrrAtRisk,
-          deteriorating: avgRiskScore > DETERIORATING_AVG_THRESHOLD, // MVP heuristic, documented above.
+          deteriorating: false, // A first observation cannot establish a trend.
           details: {
             scoredAccounts: memberScores.length,
             unscoredAccounts: members.length - memberScores.length,

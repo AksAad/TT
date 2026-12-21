@@ -10,7 +10,6 @@ Baseline f20e301 on Windows, Electron separate profile, built React, loopback AP
 | Inspect accounts | Return to sorted list | Transient filters and no back action | Fail | AccountsPage |
 | Agents and Reports | Crews and report families | Partial run list and analytics | Partial | AgentsPage / ReportsPage |
 | Select text | Contextual follow-up | No helper mounted | Fail | Layout |
-
 | V01–02 | Restore name sorting and toggle navigation | Electron returned to sorted rows and toggled both ways, 16 web tests passed | Pass | No signed installer tested |
 | V04 | Persist tasks and recall memory | Electron created, edited and removed task, preserved date and draft, recalled and forgot preference. Three concurrent requests yielded one run. Completion, replay, partial cancellation and invalid date passed | Pass | Demo API |
 | V03 | Speech and safe denial | Windows synthesized WAV yielded interim and final words with a misrecognition. Electron denied microphone cleanly, injected transcript remained editable and native read-aloud started and stopped | Partial | No physical mic or non-Windows test |
@@ -20,3 +19,16 @@ Baseline f20e301 on Windows, Electron separate profile, built React, loopback AP
 | V08 | Calendar conflict, timeouts, retry and replay | Agent and demo connector tests reject busy slots and duplicated event IDs. Successful write includes reminder, persists scheduled_calls and one follow-up | Pass | No live provider |
 | V09 | Mail, reply and tool contract | Demo thread, policy, wrong recipient, duplicate sink, task cancellation, tools/list and guarded tools/call passed | Demo only | No live mailbox sync or external MCP transport |
 | V10 | Invalid OAuth response, expiry, failure, reconnect | Adapter tests exercise failure, permission, expiry, single-flight refresh, disconnect, reconnect, throttling and timeout. API suite 103 passed | Pass | No customer credentials |
+| V11 | Local automatic task and draft, account ambiguity and memory isolation | A task persisted with its exact date. Ambiguous match produced no execution. Draft creation and separate login isolation passed | Pass | Isolated demo journey |
+| V12 | Schedule with JavaScript ISO timestamp | Fractional seconds initially fell through to help. Added timestamp parsing and regression case | Pass after fix | local-provider.ts |
+| V13 | Reconcile published MRR with current reports | Segment Health previously summed red only. Rebuilt and checked each dimension against the seeded portfolio | Pass after fix | SegmentHealthAgent.execute |
+| Final suite | TypeScript builds and package tests | 228 passed across nine packages. The web bundle still has a Vite size warning | Pass | No compile failures |
+| Final desktop | Exercise production renderer using seeded API | Sign-in, resize, thread reload, trace, navigation, sign-out, task CRUD, workflows, recall, selection, reports and Windows speech checks passed. No renderer errors | Pass | Physical microphone excluded |
+
+## Coverage limits
+
+- The dashboard, briefing and current cohort use $82,500 gross MRR across four elevated accounts in the original 12-account fixture. A separate synthetic decline added $32,000. Historical failed runs are retained.
+- The Gmail and MCP checks in apps/api/demo-connectors.cjs use in-process test adapters. Thread retrieval, delivery and reply processing run inside the harness. No live message is sent and no production background mailbox watcher is installed. Google Calendar and the provider use synthetic responses. The demo generator and tool loop run against real PostgreSQL records.
+- Windows Speech recognized a synthesized WAV with an incorrect phrase. Permission denial, simulated interim and final results, editing and interrupted playback were checked separately. Physical microphone quality, other operating systems and packaged installers were not tested.
+- CSV and Salesforce fixture tests cover parsing, bad data, authentication, pagination and partial responses. Other CRM adapters were registered, without end-to-end vendor tests. No production credentials were used.
+- To repeat the checks, see [desktop development](apps/desktop/README.md). Use an isolated seeded environment. Desktop checks write history and task records.

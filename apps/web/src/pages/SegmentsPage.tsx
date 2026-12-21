@@ -25,6 +25,7 @@ export function SegmentsPage() {
       <p className="page-sub">Explore current membership or save a combination of filters.</p>
       <Portfolio />
       <h2 className="section-label">Published segment reports</h2>
+      <p className="muted">Snapshots from the Segment Health agent. Run it in Agents to refresh these figures.</p>
 
       <div className="toolbar">
         <div className="tabs" role="tablist" aria-label="Segment dimension">
@@ -68,7 +69,7 @@ export function SegmentsPage() {
                     <RiskBadge score={s.avgRiskScore} />
                   </td>
                   <td className="num">{formatCurrency(s.mrrAtRisk)}</td>
-                  <td>{s.deteriorating ? <span className="chip bad">DETERIORATING</span> : <span className="chip ok">STABLE</span>}</td>
+                  <td>{s.previousAvgRiskScore == null ? "No baseline" : s.deteriorating ? <span className="chip bad">DETERIORATING</span> : <span className="chip ok">STABLE</span>}</td>
                 </tr>
               ))}
             </tbody>

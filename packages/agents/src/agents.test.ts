@@ -326,7 +326,7 @@ describe("SavePlaybookAgent", () => {
 });
 
 describe("SegmentHealthAgent", () => {
-  it("aggregates mrrAtRisk per segment counting only red accounts", async () => {
+  it("aggregates mrrAtRisk per segment including both amber and red accounts", async () => {
     const { services, calls } = makeFakeServices({
       accounts: [
         makeAccount({ id: "a1", industry: "Tech", mrr: 1000 }),
@@ -337,7 +337,7 @@ describe("SegmentHealthAgent", () => {
       scores: [
         makeScore({ accountId: "a1", score: 90 }), // red: counts
         makeScore({ accountId: "a2", score: 71 }), // red: counts (> 70)
-        makeScore({ accountId: "a3", score: 70 }), // amber: excluded
+        makeScore({ accountId: "a3", score: 70 }), // amber: counts
         makeScore({ accountId: "a4", score: 30 }), // green: excluded
       ],
     });
@@ -347,9 +347,9 @@ describe("SegmentHealthAgent", () => {
     const tech = calls.segmentReports.find((r) => r.dimension === "industry" && r.segmentValue === "Tech");
     expect(tech).toBeDefined();
     expect(tech?.accountCount).toBe(3);
-    expect(tech?.mrrAtRisk).toBe(3000);
+    expect(tech?.mrrAtRisk).toBe(7000);
     expect(tech?.avgRiskScore).toBeCloseTo(77, 0);
-    expect(tech?.deteriorating).toBe(true); // avg > 55 MVP heuristic
+    expect(tech?.deteriorating).toBe(false); // No historical baseline
     expect(tech?.previousAvgRiskScore).toBeNull();
 
     const retail = calls.segmentReports.find((r) => r.dimension === "industry" && r.segmentValue === "Retail");

@@ -24,7 +24,7 @@ export interface ExecutionResultCardProps {
   toolName: string;
   result: Record<string, unknown>;
   links: Record<string, string>;
-  /** Optional sub-line, defaults to "Auto-approved (user-instructed safe action)". */
+  /** Optional sub-line, defaults to "{result.provider === "teams_deeplink" ? "Open Teams to finish booking. No invitation has been sent." : "Completed automatically."}". */
   autoApproved?: boolean;
 }
 
@@ -149,6 +149,9 @@ export function ExecutionResultCard({
   const subject = pickString(result, ["subject", "title"]);
   const body = pickString(result, ["body", "message", "content"]);
   const showDraft = Boolean(subject && body);
+  const outcome = result.provider === "teams_deeplink" ? "Link prepared" :
+    toolName === "generate_outreach" ? "Draft saved" :
+    toolName === "schedule_call" && result.provider === "google" ? "Booked" : "Executed";
   const specs: CtaSpec[] = result.provider === "teams_deeplink"
     ? [{ key: "event", label: "Open Teams link", external: true, variant: "primary" },
        { key: "account", label: "View account", external: false }]
@@ -185,7 +188,7 @@ export function ExecutionResultCard({
     <div className="execution-card" role="group" aria-label="Execution result">
       <div className="execution-card-head">
         <span className="execution-card-tool">{prettyToolName(toolName)}</span>
-        <span className="execution-card-badge" aria-label="Executed">
+        <span className="execution-card-badge" aria-label={outcome}>
           <svg
             width="10"
             height="10"
@@ -199,7 +202,7 @@ export function ExecutionResultCard({
           >
             <polyline points="20 6 9 17 4 12" />
           </svg>
-          Executed
+          {outcome}
         </span>
       </div>
       {showDraft && subject && body && <DraftPreview subject={subject} body={body} />}

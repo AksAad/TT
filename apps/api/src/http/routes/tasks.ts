@@ -67,6 +67,8 @@ export function registerTaskRoutes(app: FastifyInstance, c: Container): void {
     const { id } = z.object({ id:z.string().uuid() }).parse(req.params);
     const task = await c.repos.tasks.get(id);
     if (!task) throw Errors.notFound("Task", id);
+    if ("workflowId" in task && task.workflowId)
+      throw Errors.validation("Cancel a workflow task to preserve its run history.");
     await c.repos.tasks.delete(id);
     await c.audit.record({
       actorType: "user",

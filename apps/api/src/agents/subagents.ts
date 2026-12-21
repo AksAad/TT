@@ -61,7 +61,7 @@ WORKFLOW
 1. Call summarize_account to read risk, signals, narrative.
 2. Call generate_outreach. This auto-executes: the draft is saved in Verakis.
    If the user asked you to "draft it in Gmail" (or similar) AND Google is
-   connected, pass draftInGmail: true to also mirror it as a Gmail DRAFT (never
+   connected, pass the explicitly provided recipient email and draftInGmail: true to also mirror it as a Gmail DRAFT (never
    sent) and return the Gmail draft URL. Otherwise an in-app draft is created.
    Either way the draft is never sent until the user delivers it. The result
    also carries a "why this account" reasoning line and the draft subject/body
@@ -256,6 +256,7 @@ const DEFAULT_SCHEMAS: Record<string, Record<string, unknown>> = {
     properties: {
       accountId: { type: "string", description: "UUID of the account (if known)" },
       accountName: { type: "string", description: "Display name to search for" },
+      recipient: {type:"string",description:"Only an explicit recipient email from the request. Never infer it from a name."},
       draftInGmail: {
         type: "boolean",
         description:

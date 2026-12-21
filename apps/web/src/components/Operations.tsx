@@ -39,7 +39,7 @@ export function Operations({view}:{view:View}) {
   const {data,loading,error:loadError,refetch} = useQuery(async()=>{
     const [accounts,tasks,runs,notes] = await Promise.all([
       memory ? [] : portfolio(), memory ? [] : api.getTasks().then(r=>r.items),
-      workflows ? request<{items:Run[]}>(path).then(r=>r.items) : [],
+      !memory ? request<{items:Run[]}>(path).then(r=>r.items) : [],
       memory ? verakionApi.memory().then(r=>r.items) : [],
     ]);
     return {accounts,tasks,runs,notes};
@@ -47,7 +47,7 @@ export function Operations({view}:{view:View}) {
   const name = (id:string)=>data?.accounts.find(a=>a.id===id)?.name;
   const match = (text:string)=>text.toLowerCase().includes(search.trim().toLowerCase());
   const tasks = data?.tasks.filter(t=>(!account || account===t.accountId) && (!filter || t.status===filter) && match([t.title,t.description,t.suggestedOwner,name(t.accountId)].join(" "))) ?? [];
-  const runs = data?.runs.filter(r=>(!account || account===r.accountId) && match([r.kind,name(r.accountId),r.status].join(" "))) ?? [];
+  const runs = !workflows ? [] : data?.runs.filter(r=>(!account || account===r.accountId) && match([r.kind,name(r.accountId),r.status].join(" "))) ?? [];
   const notes = data?.notes.filter(n=>match([n.kind,n.key,JSON.stringify(n.value)].join(" "))) ?? [];
   const count = memory ? notes.length : workflows ? runs.length : tasks.length;
   const close = ()=>{edit(null);setNote(null);showForm(false);};
@@ -62,7 +62,8 @@ export function Operations({view}:{view:View}) {
     finally { setBusy(false); }
   }
   const options = data?.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>);
-  const stateControl = (t:Task)=><select aria-label={"Status for "+t.title} disabled={busy || readOnly}
+  const locked = (t:Task)=>!!t.workflowId && data?.runs.some(r=>r.id===t.workflowId && r.status==="canceled");
+  const stateControl = (t:Task)=><select aria-label={"Status for "+t.title} disabled={busy || readOnly || locked(t)}
     value={t.status} onChange={e=>void change(()=>api.updateTask(t.id,{status:e.target.value as TaskStatus}),"Task updated")}>
     {statuses.map(s=><option key={s} value={s}>{s.replace("_"," ")}</option>)}
   </select>;
@@ -97,7 +98,7 @@ export function Operations({view}:{view:View}) {
       setSearch("");setFilter("");setAccount("");
     }}>
       {memory ? <>
-        <label>Type<select name="kind" defaultValue={note?.kind}>{["preference","fact","workflow"].map(k=><option key={k}>{k}</option>)}</select></label>
+        <label>Type<select name="kind" defaultValue={note?.kind}>{(note ? [note.kind] : ["preference","fact","workflow"]).map(k=><option key={k}>{k}</option>)}</select></label>
         <label>Key<input name="key" required maxLength={200} defaultValue={note?.key} readOnly={!!note}/></label>
         <label className="wide">Value<textarea name="value" required maxLength={2000} defaultValue={String(note?.value ?? "")}/></label>
         <small>Saving the same type and key replaces its value.</small>
@@ -124,7 +125,7 @@ export function Operations({view}:{view:View}) {
       <div className="op-row"><strong>{t.title}</strong>{stateControl(t)}</div>
       <Link to={"/accounts/"+t.accountId}>{name(t.accountId)}</Link> · {t.priority} · <span className={t.status!=="done" && t.status!=="canceled" && (t.dueDate ?? "") < formatDate(new Date()) ? "late" : ""}>Due {t.dueDate}</span> {t.suggestedOwner && " · "+t.suggestedOwner}
       {t.description && <p><Summary text={t.description}/></p>}
-      {!readOnly && <div><button className="btn ghost sm" onClick={()=>{edit(t);showForm(true);document.querySelector(".operations")?.scrollTo(0,0);}}>Edit</button>
+      {!readOnly && !locked(t) && <div><button className="btn ghost sm" onClick={()=>{edit(t);showForm(true);document.querySelector(".operations")?.scrollTo(0,0);}}>Edit</button>
       {!t.workflowId && <button className="btn ghost sm" disabled={busy} onClick={()=>void change(()=>api.deleteTask(t.id),"Task deleted")}>Delete</button>}</div>}
     </article>)}
     {runs.map(r=><article key={r.id}>

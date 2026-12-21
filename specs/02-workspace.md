@@ -4,19 +4,15 @@
 
 **Requirements and journey** Start a thread, ask about exposure, inspect tool output, revisit history and search, archive, open briefing, inspect activity, approvals, tasks, workflows and memory. Dictate, edit and send with explicit permission.
 
-**Architecture, data and APIs** Reuse chat_threads, chat_messages, execution_trace_steps, agent_plans, tasks and agent_memory. Authenticated POST stream, structured events, deterministic read-only development adapter and configurable live provider. Abstract speech input.
+**Architecture, data and APIs** Reuse chat_threads, chat_messages, execution_trace_steps, agent_plans, tasks and agent_memory. Authenticated POST stream, structured events, deterministic development adapter with explicit commands and configurable live provider. Abstract speech input.
 
 **Security and permissions** No JWT or prompt in URLs. Require thread ownership, policy gates and editable transcripts. Never claim delivery on tool failure.
 
 **Acceptance and tests** Compare exposure with SQL, reopen thread after restart, test cancellation, provider error, empty data, foreign thread, microphone denial and unsupported speech.
 
-**Status** PARTIAL at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.
+**Current status** Functional on the isolated Windows desktop with local command handling, history, traces, seven views and voice controls. Physical microphone pickup and live model behavior have not been verified. See QA_REPORT.md for exact checks. The application uses a local microphone permission dialog. Speech never sends the message automatically.
 
-PARTIAL. Verified bearer POST, local rules using real tools, new thread, saved messages and reopened execution log. Local command example is “Schedule a call with [account] at [ISO timestamp with seconds and zone]”. A connected Google account books within policy. A disconnected account only prepares a link. Live inference and voice outstanding.
-
-**Desktop checkpoint** Verified local rule label, briefing, input visible at 960 x 640, risk lookup, persisted execution trace and recent-thread search. Design and screenshots reviewed using synthetic database records. No microphone control appears until a supported permission and transcription path exists.
-
-
+**Development commands** “Create task for Acme Robotics: Review usage due 2027-05-16”, “Draft outreach for Acme Robotics”, “Schedule a call with Acme Robotics at 2027-05-16T10:00:00Z”, “What do you remember?”. Unambiguous account matching and policy checks precede writes. Without Google the scheduling result is a link only.
 
 ### Account navigation and desktop identity
 
@@ -41,3 +37,7 @@ Selection explanations reuse the configured Verakion model without tools, or sho
 ### Demo connectors and automatic scheduling
 
 Authorized schedule_call stays automatic. Google checks primary and supplied calendars before booking. Failures stop the write. A confirmed Google meeting also creates an internal follow-up due the next UTC day. A Teams deep link alone does not create a meeting or follow-up.
+
+### Phase 2 acceptance
+
+Local chat handles task creation and draft preparation without a second click. Unclear account matches cause no write. The Tools view shows the action policy. A confirmed Google booking generates a task, while offline scheduling prepares a link. Memory recall is scoped to the user. Review eligibility for task and calendar actions comes from explicit account policies.

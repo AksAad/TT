@@ -58,6 +58,28 @@ async function exercise(c) {
   assert.ok(events.some(e=>e.type==="subagent_done" && e.result.includes(a.name)));
   assert.ok(events.some(e=>e.type==="final" && e.text.includes(a.name)));
   await require('./demo-connectors.cjs')({c,userId,threadId},a);
+  const {localProvider}=require("./dist/llm/local-provider");
+  const {runAgentLoop}=require("./dist/agents/agent-loop");
+  async function local(initialUser) {
+    const messages=[];
+    for await(const ev of runAgentLoop({client:localProvider,ctx:{c,userId,threadId},model:"local-rules",
+      systemPrompt:"",initialUser,tools:[],maxIterations:2,plans:c.repos.agentPlans,executions:c.repos.agentExecutions,audit:c.audit})) messages.push(ev);
+    return messages;
+  }
+  const localTask=await local("Create task for Helios Energy: Call the champion due 2027-05-16");
+  assert.ok(localTask.some(e=>e.type==="execution_result"),JSON.stringify(localTask.map(e=>e.type)));
+  const tasks=await c.repos.tasks.list({accountId:a.id});
+  assert.ok(tasks.some(t=>t.title==="Call the champion" && t.dueDate==="2027-05-16"));
+  const ambiguous=await local("Create task for a: Wrong account");
+  assert.ok(!ambiguous.some(e=>e.type==="execution_result"));
+  const fallback=await local("Schedule a call with Helios Energy at "+new Date(Date.now()+86400000).toISOString());
+  assert.ok(fallback.some(e=>e.type==="final" && e.text.includes("No event was booked")));
+  const saved=await local("Draft outreach for Helios Energy");
+  assert.ok(saved.some(e=>e.type==="execution_result"));
+  const viewer=await c.repos.users.create({email:"viewer@example.test",name:"Demo viewer",role:"readonly",passwordHash:"disabled"});
+  await c.repos.agentMemory.upsert(userId,"fact","demo","private");
+  assert.equal((await c.repos.agentMemory.list(viewer.id)).length,0);
+  console.log("Local task, exact due date, ambiguous account refusal, draft and isolated memory passed");
   await app.close();
 }
 
