@@ -32,3 +32,7 @@ No original crew taxonomy was found. The first eleven agents below are recovered
 
 
 Directory and trace inspection shipped for all 10 crews. Source of truth for the 11 existing roles is the runtime registry. Historical failures remain visible. The last four proposals have no runtime.
+
+### Phase 3 build contract
+
+Use persistent, owner-scoped goals with request IDs, a fixed workflow catalogue and typed handoffs between registered agents. Preserve progress on restart. Reads retry within a limit. A failed or interrupted write must never silently repeat. Approval applies only to explicit review rules. Scheduling requires an authorized booking instruction and an unambiguous time. A proposed role counts as implemented only after a real tool is registered and exercised.

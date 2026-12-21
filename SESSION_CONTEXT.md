@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Phase 3 build contract
+
+Continue from 8861067. The agent directory contains six background agents, five registered specialists and four planned roles. Build communication, customer intelligence and MCP adapters separately to avoid competing edits. Run the verified root commands in AGENTS.md before publishing each checkpoint.
+
 ## Phase 2 acceptance
 
 Verification included 228 package tests, Electron smoke, workspace and speech regressions, and a disposable account decline and demo connector journey. Published segment totals now use the same exposure definition as Reports. See QA_REPORT.md for limits and ISSUE_REGISTER.md for failure paths.
