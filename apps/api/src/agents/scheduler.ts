@@ -32,7 +32,10 @@ export class AgentScheduler {
       }
       for (const eventType of agent.subscribesTo ?? []) {
         this.events.subscribe(eventType, async (event) => {
-          await this.runner.run(agent, "event", eventType, { event: event.payload });
+          // Event agents validate named parameters. Keep the original envelope for existing consumers.
+          const fields = event.payload && typeof event.payload === "object" && !Array.isArray(event.payload)
+            ? event.payload : {};
+          await this.runner.run(agent, "event", eventType, { ...fields, event: event.payload });
         });
       }
     }

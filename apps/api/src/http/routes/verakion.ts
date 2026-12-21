@@ -1,3 +1,4 @@
+import { registerInsights } from "./insights";
 import { registerWorkflows } from "./workflows";
 /**
  * Verakion HTTP surface.
@@ -34,6 +35,7 @@ import { listTools } from "../../agents/verakion-tools";
 
 export function registerVerakionRoutes(app: FastifyInstance, c: Container): void {
   registerWorkflows(app, c);
+  registerInsights(app, c);
   // ----- landing -----
   app.get("/api/v1/verakion/landing", async (req) => {
     if (!req.user) throw Errors.unauthorized();

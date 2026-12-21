@@ -900,6 +900,8 @@ export default function VerakionPage() {
   // Pick up ?prefill=... query param from "Run Verakion on this account" links.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const view = params.get("view");
+    if (TABS.some(t=>t.id===view)) setTab(view as Tab);
     const pre = params.get("prefill");
     if (pre) {
       setPrefilledInput(pre);

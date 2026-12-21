@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Portfolio and agent operations
+
+Added migration 011, portfolio, outcomes, delegation and saved filter endpoints. Restored event payload routing. Run the API demo journey only with VERAKIS_DEMO_TEST=1, a loopback DATABASE_URL and database creation privileges. History retains old failed runs.
+
 ## Voice input and playback
 
 Windows .NET Framework helper compiled by desktop:build. Test with VERAKIS_DEMO_TEST=1 and node apps/desktop/voice.test.cjs. No raw audio persisted. Microphone use needs session permission.

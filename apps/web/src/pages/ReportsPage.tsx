@@ -1,3 +1,4 @@
+import { Portfolio } from "../components/Portfolio";
 import { useState } from "react";
 import { api } from "../api/client";
 import type { DriftReport, DriftSeverity } from "../api/types";
@@ -39,6 +40,7 @@ export function ReportsPage() {
           : "Revenue exposure and model drift monitoring."}
       </p>
 
+      <Portfolio report />
       <h2 className="section-label">MRR At Risk</h2>
       {mrr.error != null && <ErrorPanel error={mrr.error} onRetry={mrr.refetch} />}
       {mrr.loading && <Loading label="Loading MRR report…" />}

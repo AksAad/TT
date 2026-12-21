@@ -1,3 +1,4 @@
+import { Portfolio } from "../components/Portfolio";
 import { useState } from "react";
 import { api } from "../api/client";
 import type { SegmentDimension } from "../api/types";
@@ -20,8 +21,10 @@ export function SegmentsPage() {
 
   return (
     <div>
-      <h1 className="page-title">Segment Health</h1>
-      <p className="page-sub">Portfolio risk grouped by segment dimension.</p>
+      <h1 className="page-title">Segments</h1>
+      <p className="page-sub">Explore current membership or save a combination of filters.</p>
+      <Portfolio />
+      <h2 className="section-label">Published segment reports</h2>
 
       <div className="toolbar">
         <div className="tabs" role="tablist" aria-label="Segment dimension">

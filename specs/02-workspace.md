@@ -29,3 +29,7 @@ Tasks support search, filters, edits, dates, priority and status. Recovery and r
 ### Voice input and playback
 
 Dictate up to one minute, stop, edit, then send. Start Listen on any saved assistant reply. Stop or switch replies to interrupt. Windows Speech runs locally. Web uses available browser speech services which can process audio remotely.
+
+### Portfolio and agent operations
+
+Segments computes membership at request time, using 100 minus risk for health, $10k for high MRR, a 90-day renewal horizon and <30 sessions for low engagement. Reports compare observed scores without inferring causation. Crews show registered agents and user-owned traces. Four proposed roles remain inactive.

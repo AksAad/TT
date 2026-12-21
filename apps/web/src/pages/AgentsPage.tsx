@@ -1,3 +1,4 @@
+import { Crews } from "../components/Crews";
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { AgentRun } from "../api/types";
@@ -143,7 +144,8 @@ export function AgentsPage() {
   return (
     <div>
       <h1 className="page-title">Agents</h1>
-      <p className="page-sub">Scheduled and event-driven agents. Execution is asynchronous and fully audited.</p>
+      <p className="page-sub">Inspect team responsibilities and recorded activity. Proposed roles have no runtime.</p>
+      {agents.data && <Crews agents={agents.data.items} runs={runs.data?.items ?? []} />}
 
       {agents.error != null && <ErrorPanel error={agents.error} onRetry={agents.refetch} />}
       {runAgent.error != null && <ErrorPanel error={runAgent.error} />}

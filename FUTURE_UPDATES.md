@@ -41,3 +41,8 @@ P1 revenue history. The risk trend uses current MRR because no contract-value hi
 ### Voice input and playback
 
 | V03 | High | P1 | Voice | Missing speech bridge | Added scoped IPC, native and browser adapters. Windows recognition can mishear phrases. Review before sending. |
+
+### Portfolio and agent operations
+
+| V05 | High | P1 | Segments, Reports and Agents | Pages lacked joined data | Added portfolio views and scoped traces. Electron passed. Recent agent report limited to last 50 runs. |
+| V07 | High | P1 | Seed or recalculate risk, inspect Agents → Save Playbook | services/domain-services.ts publishes accountId. AgentScheduler.register nested it under event, so SavePlaybookAgent.validate rejected all 12 agent_runs before draft or task creation | Pass fields through to runner. Verified isolated decline, task, audit, portfolio change and deduplication in apps/api/demo-journey.cjs. Prior failures retained. |

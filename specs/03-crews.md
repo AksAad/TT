@@ -23,8 +23,12 @@ No original crew taxonomy was found. The first eleven agents below are recovered
 |Account intelligence|account_intel_agent, QBR Prep|Account summaries, signals and review packets|
 |Recovery|Save Playbook, task_agent|Interventions and internal tasks|
 |Outreach|outreach_agent|Generate draft for review|
-|Scheduling|calendar_agent|Plan a call subject to approval|
+|Scheduling|calendar_agent|Book an authorized request automatically, honor explicit policy restrictions|
 |Connectivity|connector_health_agent|Probe connector state|
 |Communication|Thread Analyst, Follow-up Coordinator|Associate threads, summarize and cancel sequences|
 |Revenue|Revenue Analyst|Scoped exposure and renewal calculations|
 |Outcomes|Outcome Measurement|Compare authorized actions with later signals|
+
+
+
+Directory and trace inspection shipped for all 10 crews. Source of truth for the 11 existing roles is the runtime registry. Historical failures remain visible. The last four proposals have no runtime.
