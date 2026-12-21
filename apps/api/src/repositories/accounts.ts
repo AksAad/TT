@@ -16,10 +16,10 @@ export function mapAccount(r: Record<string, unknown>): Account {
     planTier: (r.plan_tier as string) ?? null,
     contractSizeBand: (r.contract_size_band as string) ?? null,
     mrr: Number(r.mrr),
-    renewalDate: toIso(r.renewal_date as Date | null),
+    renewalDate: r.renewal_date instanceof Date ? r.renewal_date.toLocaleDateString("sv-SE") : (r.renewal_date as string | null),
     ownerUserId: (r.owner_user_id as string) ?? null,
     championName: (r.champion_name as string) ?? null,
-    nextQbrDate: toIso(r.next_qbr_date as Date | null),
+    nextQbrDate: r.next_qbr_date instanceof Date ? r.next_qbr_date.toLocaleDateString("sv-SE") : (r.next_qbr_date as string | null),
     createdAt: toIso(r.created_at as Date)!,
     updatedAt: toIso(r.updated_at as Date)!,
   };

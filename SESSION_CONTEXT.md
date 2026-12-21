@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Verakion operations
+
+Migration 010 adds workspace_workflows and tasks.workflow_id. Verified a saved preference in chat, task edits and workflow progress in Electron. pnpm.cmd migrate first. Run apps/desktop/workflows.test.cjs with VERAKIS_DEMO_TEST=1 only on a fresh seeded local API.
+
 ## Account navigation and desktop identity
 
 Checked the desktop at 960 × 640. Reopen with pnpm.cmd dev:desktop against localhost API. Baseline gaps tracked in ISSUE_REGISTER.md.

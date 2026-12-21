@@ -53,7 +53,8 @@ export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container)
     }).strict().parse(req.body);
     const userId = req.user!.id;
     const llm = buildLlmProvider(c.config);
-    const local = !llm.available();
+    const recall = /^(?:what do you remember|show (?:my )?memory)[?.]?$/i.test(q.content.trim());
+    const local = recall || !llm.available();
     const model = local ? localProvider.name : c.config.VERAKION_ORCHESTRATOR_MODEL;
 
     // Resolve or create the chat thread.
@@ -141,8 +142,10 @@ export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container)
     const startTimes = new Map<string, number>();
 
     try {
+      const memory = recall ? (await c.repos.agentMemory.list(userId))
+        .filter(m => m.kind !== "approval").map(m => m.kind + " · " + m.key + " = " + JSON.stringify(m.value)).join("\n\n") : "";
       const events = local ? runAgentLoop({
-        client: localProvider, ctx, model, systemPrompt: "", initialUser: q.content,
+        client: localProvider, ctx, model, systemPrompt: memory, initialUser: q.content,
         maxIterations: 2, tools: [], plans: c.repos.agentPlans,
         executions: c.repos.agentExecutions, audit: c.audit,
       }) : runOrchestrator({

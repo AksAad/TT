@@ -1,3 +1,4 @@
+import { Operations } from "../components/Operations";
 /**
  * Verakion — chat-first Customer Success orchestrator.
  *
@@ -54,10 +55,13 @@ import {
   type PipelineEntry,
 } from "../lib/verakionPipeline";
 
-type Tab = "chat" | "activity" | "approvals" | "tools";
+type Tab = "tasks" | "workflows" | "memory" | "chat" | "activity" | "approvals" | "tools";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "chat", label: "Chat" },
+  { id: "tasks", label: "Tasks" },
+  { id: "workflows", label: "Workflows" },
+  { id: "memory", label: "Memory" },
   { id: "activity", label: "Activity" },
   { id: "approvals", label: "Approvals" },
   { id: "tools", label: "Tools" },
@@ -993,7 +997,7 @@ export default function VerakionPage() {
         </div>
 
         <div className="verakion-body">
-          {tab === "chat" && (
+          <div style={{display: tab === "chat" ? "contents" : "none"}}>
             <ChatPanel
               landing={landing}
               firstName={user?.name.split(" ")[0]}
@@ -1003,7 +1007,8 @@ export default function VerakionPage() {
               newConversationKey={newConversationKey}
               onThreadCreated={onThreadCreated}
             />
-          )}
+          </div>
+          {(tab === "tasks" || tab === "workflows" || tab === "memory") && <Operations key={tab} view={tab} />}
           {tab === "activity" && (
             <div className="verakion-tab-scroll">
               <ActivityFeed />

@@ -53,3 +53,7 @@ IMPLEMENTED for gross exposure in chat, briefing, dashboard and reports. Amber a
 ### Account navigation and desktop identity
 
 Account history preserves search, risk, page, order and vertical position. Direct visits return to Accounts. Shared motion respects reduced motion. Browser and desktop icons use the existing folded V.
+
+### Verakion operations
+
+Tasks support search, filters, edits, dates, priority and status. Recovery and renewal create two internal follow-ups in one audited transaction. Progress uses task states. Cancellation preserves completed tasks. No external calls. Memory is scoped by login, excludes approvals, supports explicit local recall and adds recent context to configured orchestration. No live inference test.

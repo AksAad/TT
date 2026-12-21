@@ -12,3 +12,4 @@ Baseline f20e301 on Windows, Electron separate profile, built React, loopback AP
 | Select text | Contextual follow-up | No helper mounted | Fail | Layout |
 
 | V01–02 | Restore name sorting and toggle navigation | Electron returned to sorted rows and toggled both ways, 16 web tests passed | Pass | No signed installer tested |
+| V04 | Persist tasks and recall memory | Electron created, edited and removed task, preserved date and draft, recalled and forgot preference. Three concurrent requests yielded one run. Completion, replay, partial cancellation and invalid date passed | Pass | Demo API |

@@ -167,6 +167,7 @@ export type TaskPriority = "low" | "medium" | "high" | "critical";
 export type TaskStatus = "open" | "in_progress" | "done" | "canceled";
 
 export interface Task {
+  workflowId?: string | null;
   id: string;
   accountId: string;
   title: string;

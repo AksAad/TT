@@ -232,7 +232,10 @@ export const api = {
   }): Promise<Task> {
     return request("/api/v1/tasks", { method: "POST", body });
   },
-  updateTask(id: string, patch: { status?: TaskStatus; priority?: TaskPriority; dueDate?: string }): Promise<Task> {
+  deleteTask(id: string) {
+    return request<void>("/api/v1/tasks/" + encodeURIComponent(id), {method:"DELETE"});
+  },
+  updateTask(id: string, patch: { title?:string; description?:string; suggestedOwner?:string|null; status?: TaskStatus; priority?: TaskPriority; dueDate?: string }): Promise<Task> {
     return request(`/api/v1/tasks/${encodeURIComponent(id)}`, { method: "PATCH", body: patch });
   },
 

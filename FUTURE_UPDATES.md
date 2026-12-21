@@ -33,3 +33,7 @@ P1 revenue history. The risk trend uses current MRR because no contract-value hi
 ### Account navigation and desktop identity
 
 | V01–02 | High | P1 | Return to Accounts | List state and display precision | History restore, full set filter, compact metrics and sidebar toggle verified. Counterfactual impact missed in initial screenshot and now uses Summary too. |
+
+### Verakion operations
+
+| V04 | High | P1 | Tasks, workflows, memory | Missing UI and orchestration, UTC shift in mapTask | Added Operations, transactional routes and local date conversion. Electron and API passed. Live model behavior remains unverified. |

@@ -1,3 +1,4 @@
+import { registerWorkflows } from "./workflows";
 /**
  * Verakion HTTP surface.
  *
@@ -32,6 +33,7 @@ import { buildLlmProvider } from "../../llm";
 import { listTools } from "../../agents/verakion-tools";
 
 export function registerVerakionRoutes(app: FastifyInstance, c: Container): void {
+  registerWorkflows(app, c);
   // ----- landing -----
   app.get("/api/v1/verakion/landing", async (req) => {
     if (!req.user) throw Errors.unauthorized();
@@ -136,9 +138,9 @@ export function registerVerakionRoutes(app: FastifyInstance, c: Container): void
     if (!req.user) throw Errors.unauthorized();
     const body = z
       .object({
-        kind: z.enum(["preference", "fact", "workflow", "approval"]),
-        key: z.string().min(1).max(200),
-        value: z.unknown(),
+        kind: z.enum(["preference", "fact", "workflow"]),
+        key: z.string().trim().min(1).max(200),
+        value: z.union([z.string().trim().min(1).max(2000),z.number(),z.boolean(),z.record(z.unknown()),z.array(z.unknown())]),
         expiresAt: z.string().datetime().optional(),
       })
       .parse(req.body);
@@ -150,7 +152,7 @@ export function registerVerakionRoutes(app: FastifyInstance, c: Container): void
   app.delete("/api/v1/verakion/memory", async (req) => {
     if (!req.user) throw Errors.unauthorized();
     const q = z
-      .object({ kind: z.enum(["preference", "fact", "workflow", "approval"]), key: z.string().min(1) })
+      .object({ kind: z.enum(["preference", "fact", "workflow"]), key: z.string().min(1) })
       .parse(req.query);
     const ok = await c.repos.agentMemory.delete(req.user.id, q.kind, q.key);
     if (!ok) throw Errors.notFound("Memory", `${q.kind}:${q.key}`);

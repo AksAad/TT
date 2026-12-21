@@ -2,13 +2,14 @@ import type { Pool } from "pg";
 import type { FollowUpTask } from "@verakis/core";
 
 function toIsoDate(v: Date | string): string {
-  return v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
+  return v instanceof Date ? v.toLocaleDateString("sv-SE") : String(v);
 }
 
-function mapTask(r: Record<string, unknown>): FollowUpTask {
+function mapTask(r: Record<string, unknown>): FollowUpTask & {workflowId:string|null} {
   return {
     id: r.id as string,
     accountId: r.account_id as string,
+    workflowId: (r.workflow_id as string) ?? null,
     outreachId: (r.outreach_id as string) ?? null,
     title: r.title as string,
     description: r.description as string,
@@ -85,7 +86,7 @@ export class TaskRepository {
          priority = COALESCE($4, priority),
          status = COALESCE($5, status),
          due_date = COALESCE($6, due_date),
-         suggested_owner = COALESCE($7, suggested_owner),
+         suggested_owner = CASE WHEN $10 THEN $7 ELSE suggested_owner END,
          crm_sync_status = COALESCE($8, crm_sync_status),
          crm_external_id = COALESCE($9, crm_external_id),
          updated_at = now()
@@ -100,6 +101,7 @@ export class TaskRepository {
         fields.suggestedOwner ?? null,
         fields.crmSyncStatus ?? null,
         fields.crmExternalId ?? null,
+        fields.suggestedOwner !== undefined,
       ]
     );
     return r.rows[0] ? mapTask(r.rows[0]) : null;
