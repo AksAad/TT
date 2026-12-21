@@ -69,9 +69,9 @@ export function ReportsPage() {
             </div>
           </div>
           <div className="panel">
-            <h3 className="section-label">Trend</h3>
-            {mrr.data.trend.length === 0 ? (
-              <Empty label="No trend data yet." />
+            <h3 className="section-label">14-day risk trend using current MRR</h3>
+            {mrr.data.trend.length < 2 ? (
+              <Empty label="Trend appears after two days of risk scores." />
             ) : (
               <TrendChart
                 points={mrr.data.trend.map((p) => ({ date: p.date, value: p.mrrAtRisk }))}

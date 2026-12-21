@@ -44,3 +44,5 @@ React presents server results. Fastify authenticates requests and invokes domain
 IMPLEMENTED for deterministic briefing behavior, scheduler opt-out and automatic scheduling dispatch on an instructed call with account policy checks. Approval through live Google remains PARTIAL.
 
 IMPLEMENTED for authenticated POST event transport, no-key tool dispatch for risk, exposure, account summaries and explicit ISO-time scheduling, persisted messages and trace reopening. Live generative chat, long-term context and voice remain unverified or missing.
+
+IMPLEMENTED for gross exposure in chat, briefing, dashboard and reports. Amber and red each contribute full MRR. The 14-day series uses the last recorded score per UTC day at current MRR, omitting days without any prior scores. Historical contract values and recovery attribution remain NOT IMPLEMENTED.

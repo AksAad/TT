@@ -59,9 +59,9 @@ describe("BriefingGenerator deterministic fallback", () => {
     expect(res.text).toMatch(/it's \w+, \w+ \d{1,2}/i);
 
     // State of the world section names the counts
-    expect(res.text).toMatch(/^\$83K in recurring revenue is exposed/);
+    expect(res.text).toMatch(/^\$82\.5K in recurring revenue is exposed/);
     expect(res.text).toMatch(/across 4 accounts/);
-    expect(res.text).toMatch(/\$83K/);
+    expect(res.text).toMatch(/\$82\.5K/);
 
     // Already prepared section names the pending counts
     expect(res.text).toMatch(/Already prepared/);
@@ -76,7 +76,7 @@ describe("BriefingGenerator deterministic fallback", () => {
 
     // Cost of inaction section
     expect(res.text).toMatch(/Cost of inaction/);
-    expect(res.text).toMatch(/\$83K MRR/);
+    expect(res.text).toMatch(/\$82\.5K MRR/);
   });
 
   it("handles an empty portfolio without producing an empty briefing", async () => {

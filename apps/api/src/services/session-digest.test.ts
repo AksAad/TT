@@ -39,7 +39,7 @@ function makeContainer(opts: {
         allLatestAsOf: async () => opts.asOf,
       },
       accounts: {
-        list: async () => ({ items: opts.accounts, total: opts.accounts.length }),
+        all: async () => opts.accounts,
       },
     },
     pool: {

@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Revenue reconciliation during desktop verification
+
+Opening all sections in Electron revealed that reports and dashboard counted only 40 percent of amber MRR and the report repeated a single value for 14 days. Changed briefing, dashboard, reports, scores repository, session digest, AI formatting and both report screens to show gross exposure and risk history valued at current MRR. No historical revenue records inferred. Verified SQL total $82,500 for four at-risk demo accounts, consistent across chat, dashboard and reports. The 201-account temporary-table PostgreSQL regression passed with day totals 0, 20100 and 20000. Build, existing 221 tests and Electron smoke passed. Next record and ship the desktop foundation.
+
 ## Authenticated stream and local tools
 
 Changed Fastify CORS and auth, Verakion stream and landing, llm/local-provider, web API, execution cards and VerakionPage. Use POST /api/v1/verakion/stream with bearer header and JSON content, threadId optional. Removed query JWT path because request logging could capture private prompts. A deterministic development provider runs existing tool plans and the audited action loop when no chat keys exist. No generated model output in that mode. No cross-thread stream cancellation when adopting the server thread id. Normalized trace payload and activity dates. Upcoming calls require an external event ID. Full build and 221 tests passed. Local HTTP tests confirmed 401, 400, 404 for absent auth, blank content and missing thread, disallowed origin rejection in CORS, six saved messages, three risk trace steps, risk total, named account and disconnected scheduling. Reopened trace in Edge. Next launch desktop workspace and inspect window sizes.

@@ -11,3 +11,5 @@
 **Acceptance and tests** Test boundaries 39/40 and 70/71, missing signals, changed weights, saved filters, date zones and more than 200 accounts.
 
 **Status** PARTIAL at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.
+
+PARTIAL. Cross-checked gross exposed MRR with SQL. Replaced repeated trend points with historical scores at current prices. Tested an isolated 201-account fixture with boundary scores 39, 40 and 71 across three UTC dates. The chart waits for two measured days.

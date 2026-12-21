@@ -271,10 +271,10 @@ export function DashboardPage() {
       )}
 
       <div className="panel" style={{ marginTop: 16 }}>
-        <h2 className="section-label">MRR at risk — 14 days</h2>
+        <h2 className="section-label">MRR at risk over 14 days, using current MRR</h2>
         {mrr.loading && <Loading label="Loading trend…" />}
         {mrr.error != null && <ErrorPanel error={mrr.error} onRetry={mrr.refetch} />}
-        {mrr.data && mrr.data.trend.length > 0 ? (
+        {mrr.data && mrr.data.trend.length > 1 ? (
           <TrendChart
             points={mrr.data.trend.map((p) => ({ date: p.date, value: p.mrrAtRisk }))}
             height={160}
@@ -282,7 +282,7 @@ export function DashboardPage() {
             ariaLabel="MRR at risk trend, 14 days"
           />
         ) : (
-          mrr.data && <Empty label="No trend data available." />
+          mrr.data && <Empty label="Trend appears after two days of risk scores." />
         )}
       </div>
 

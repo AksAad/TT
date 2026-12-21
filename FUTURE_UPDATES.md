@@ -16,3 +16,5 @@ Current requirements remain in COMPLETE_PRODUCT_SHEET.md. This log records depen
 Phase 1 checkpoint. Direct chat bookings run automatically where policy permits. The landing and risk tool limits are removed. Profile all-account reads and migrate to scoped SQL aggregates. The P0 policy item remains open for alternate execution paths, concurrency and other tools.
 
 Stream checkpoint. Local provider supports a limited command set. Expand deterministic intents and contextual references under phase 3. Persisted trace display and disconnected booking labels corrected. Review legacy API clients for the POST transport change.
+
+P1 revenue history. The risk trend uses current MRR because no contract-value history exists. Add effective-dated billing records after provider ingestion and compare historical and current valuation. Benchmark the day-by-account query before enterprise rollout.

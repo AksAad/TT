@@ -6,7 +6,7 @@ const CONFIDENCE_BAND = (c: number): string =>
 
 export function registerBriefingRoutes(app: FastifyInstance, c: Container): void {
   app.get("/api/v1/briefing", async () => {
-    const { items: accounts } = await c.repos.accounts.list({ pageSize: 100000 });
+    const accounts = await c.repos.accounts.all();
     const latest = await c.repos.scores.allLatest();
     const byAccount = new Map(latest.map((s) => [s.accountId, s]));
 
@@ -16,7 +16,7 @@ export function registerBriefingRoutes(app: FastifyInstance, c: Container): void
       const s = byAccount.get(a.id);
       if (!s) continue;
       if (s.category === "red") { red++; mrrAtRisk += a.mrr; }
-      else if (s.category === "amber") { amber++; mrrAtRisk += a.mrr * 0.4; }
+      else if (s.category === "amber") { amber++; mrrAtRisk += a.mrr; }
       else green++;
     }
 

@@ -469,6 +469,6 @@ function pluralise(n: number, word: string): string {
 function formatMRR(mrr: number): string {
   if (!Number.isFinite(mrr) || mrr <= 0) return "$0";
   if (mrr >= 1_000_000) return `$${(mrr / 1_000_000).toFixed(1)}M`;
-  if (mrr >= 1_000) return `$${Math.round(mrr / 1_000)}K`;
+  if (mrr >= 1_000) return `$${Number((mrr / 1_000).toFixed(1))}K`;
   return `$${Math.round(mrr)}`;
 }

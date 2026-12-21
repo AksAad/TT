@@ -18,7 +18,7 @@ interface SummaryInputs {
 }
 
 async function gather(c: Container): Promise<SummaryInputs> {
-  const { items: accounts } = await c.repos.accounts.list({ pageSize: 100000 });
+  const accounts = await c.repos.accounts.all();
   const latest = await c.repos.scores.allLatest();
   const byAccount = new Map(latest.map((s) => [s.accountId, s]));
   let red = 0, amber = 0, green = 0, mrrAtRisk = 0;
@@ -30,7 +30,7 @@ async function gather(c: Container): Promise<SummaryInputs> {
     const s = byAccount.get(a.id);
     if (!s) continue;
     if (s.category === "red") { red++; mrrAtRisk += a.mrr; }
-    else if (s.category === "amber") { amber++; mrrAtRisk += a.mrr * 0.4; }
+    else if (s.category === "amber") { amber++; mrrAtRisk += a.mrr; }
     else green++;
     if (a.renewalDate && s.score >= 60) {
       const renewal = new Date(a.renewalDate).getTime();
@@ -66,7 +66,7 @@ async function gather(c: Container): Promise<SummaryInputs> {
  */
 function renderSummary(i: SummaryInputs): string {
   const totalAtRisk = i.totals.red + i.totals.amber;
-  const mrrLabel = `$${(i.totals.mrrAtRisk / 1000).toFixed(0)}K`;
+  const mrrLabel = `${i.totals.mrrAtRisk.toLocaleString("en-US")}`;
 
   let lead: string;
   if (totalAtRisk === 0) {
@@ -125,7 +125,7 @@ async function headerMetrics(c: Container): Promise<{
   mrrAtRisk: number;
   agentsActive: number;
 }> {
-  const { items: accounts } = await c.repos.accounts.list({ pageSize: 100000 });
+  const accounts = await c.repos.accounts.all();
   const latest = await c.repos.scores.allLatest();
   const byAccount = new Map(latest.map((s) => [s.accountId, s]));
   let atRisk = 0, mrrAtRisk = 0;
@@ -133,7 +133,7 @@ async function headerMetrics(c: Container): Promise<{
     const s = byAccount.get(a.id);
     if (!s) continue;
     if (s.category === "red") { atRisk++; mrrAtRisk += a.mrr; }
-    else if (s.category === "amber") { atRisk++; mrrAtRisk += a.mrr * 0.4; }
+    else if (s.category === "amber") { atRisk++; mrrAtRisk += a.mrr; }
   }
   const runs = await c.repos.agentRuns.list({ limit: 50 });
   const agentsActive = runs.filter((r) => r.status === "running").length;
@@ -142,7 +142,7 @@ async function headerMetrics(c: Container): Promise<{
 
 /**
  * P1 #14: MRR-at-risk forecast across 30 / 60 / 90 day windows.
- * Sums weighted MRR-at-risk for every account whose renewal_date falls
+ * Sums gross MRR-at-risk for every account whose renewal_date falls
  * within each window. Accounts without a renewal date are excluded — they
  * contribute to current MRR-at-risk but not to a forecast window.
  */
@@ -150,7 +150,7 @@ async function mrrForecast(c: Container): Promise<{
   windows: Array<{ days: number; mrrAtRisk: number; accounts: number }>;
   total: number;
 }> {
-  const { items: accounts } = await c.repos.accounts.list({ pageSize: 100000 });
+  const accounts = await c.repos.accounts.all();
   const latest = await c.repos.scores.allLatest();
   const byAccount = new Map(latest.map((s) => [s.accountId, s]));
   const now = Date.now();
@@ -164,7 +164,7 @@ async function mrrForecast(c: Container): Promise<{
       const s = byAccount.get(a.id);
       if (!s) continue;
       if (s.category === "red") { mrr += a.mrr; count++; }
-      else if (s.category === "amber") { mrr += a.mrr * 0.4; count++; }
+      else if (s.category === "amber") { mrr += a.mrr; count++; }
     }
     return { days, mrrAtRisk: Math.round(mrr), accounts: count };
   });
@@ -177,10 +177,10 @@ export function registerDashboardRoutes(app: FastifyInstance, c: Container): voi
 
   app.get("/api/v1/dashboard/executive-summary", async () => {
     const today = await c.repos.dashboardSummaries.getForDay();
-    if (today) return today;
+    if (today?.inputs.exposureBasis === "gross") return today;
     // No cached summary — generate one with the scheduled label.
     const inputs = await gather(c);
-    const saved = await c.repos.dashboardSummaries.save(renderSummary(inputs), inputs as unknown as Record<string, unknown>, {
+    const saved = await c.repos.dashboardSummaries.save(renderSummary(inputs), { ...inputs, exposureBasis: "gross" }, {
       userId: null,
       label: "auto",
     });
@@ -194,7 +194,7 @@ export function registerDashboardRoutes(app: FastifyInstance, c: Container): voi
       if (!req.user) throw Errors.unauthorized();
       const inputs = await gather(c);
       const summary = renderSummary(inputs);
-      const saved = await c.repos.dashboardSummaries.save(summary, inputs as unknown as Record<string, unknown>, {
+      const saved = await c.repos.dashboardSummaries.save(summary, { ...inputs, exposureBasis: "gross" }, {
         userId: req.user.id,
         label: "manual_refresh",
       });

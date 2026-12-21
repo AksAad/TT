@@ -63,6 +63,28 @@ export class RiskScoreRepository {
     return r.rows.map(mapScore);
   }
 
+  /** UTC day-end risk, valued at current MRR. Omit days before the first observation. */
+  async exposureHistory(): Promise<Array<{ date: string; mrrAtRisk: number }>> {
+    const result = await this.pool.query(`
+      WITH days AS (
+        SELECT (now() AT TIME ZONE 'UTC')::date - n AS day
+        FROM generate_series(0, 13) AS offsets(n)
+      )
+      SELECT to_char(days.day, 'YYYY-MM-DD') AS day,
+             round(sum(CASE WHEN latest.score >= 40 THEN a.mrr ELSE 0 END)) AS exposure
+      FROM days CROSS JOIN accounts a
+      JOIN LATERAL (
+        SELECT s.score FROM risk_scores s
+        WHERE s.account_id = a.id
+          AND s.calculated_at < ((days.day + 1)::timestamp AT TIME ZONE 'UTC')
+          AND s.calculated_at <= now()
+        ORDER BY s.calculated_at DESC, s.id DESC LIMIT 1
+      ) latest ON true
+      GROUP BY days.day ORDER BY days.day
+    `);
+    return result.rows.map(row => ({ date: row.day, mrrAtRisk: Number(row.exposure) }));
+  }
+
   /** Latest score per account as of a point in time (for drift / deltas). */
   async allLatestAsOf(asOf: string): Promise<RiskScore[]> {
     const r = await this.pool.query(

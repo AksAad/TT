@@ -105,12 +105,12 @@ export async function computeDigest(
   if (!since) return empty;
 
   const now = new Date();
-  const [latest, asOf, accountsPage] = await Promise.all([
+  const [latest, asOf, accounts] = await Promise.all([
     c.repos.scores.allLatest(),
     c.repos.scores.allLatestAsOf(since),
-    c.repos.accounts.list({ pageSize: 500 }),
+    c.repos.accounts.all(),
   ]);
-  const accountById = new Map(accountsPage.items.map((a) => [a.id, a]));
+  const accountById = new Map(accounts.map((a) => [a.id, a]));
   const priorScoreByAccount = new Map(asOf.map((s) => [s.accountId, s.score]));
 
   // MRR-at-risk now vs then.
