@@ -65,3 +65,7 @@ Dictate up to one minute, stop, edit, then send. Start Listen on any saved assis
 ### Portfolio and agent operations
 
 Segments computes membership at request time, using 100 minus risk for health, $10k for high MRR, a 90-day renewal horizon and <30 sessions for low engagement. Reports compare observed scores without inferring causation. Crews show registered agents and user-owned traces. Four proposed roles remain inactive.
+
+### Contextual help and visual consistency
+
+Selection explanations reuse the configured Verakion model without tools, or show local rules and saved account data. General pages use neutral glass with semantic risk indicators.

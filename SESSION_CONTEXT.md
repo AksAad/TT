@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Contextual help and visual consistency
+
+Highlight text on authenticated pages. Alt + I focuses the assistant. Escape dismisses it. Source and recent follow-ups are posted only when asking. Demo mode uses local rules. Dashboard keeps the configured palette.
+
 ## Portfolio and agent operations
 
 Added migration 011, portfolio, outcomes, delegation and saved filter endpoints. Restored event payload routing. Run the API demo journey only with VERAKIS_DEMO_TEST=1, a loopback DATABASE_URL and database creation privileges. History retains old failed runs.

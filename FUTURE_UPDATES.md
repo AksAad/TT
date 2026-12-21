@@ -46,3 +46,7 @@ P1 revenue history. The risk trend uses current MRR because no contract-value hi
 
 | V05 | High | P1 | Segments, Reports and Agents | Pages lacked joined data | Added portfolio views and scoped traces. Electron passed. Recent agent report limited to last 50 runs. |
 | V07 | High | P1 | Seed or recalculate risk, inspect Agents → Save Playbook | services/domain-services.ts publishes accountId. AgentScheduler.register nested it under event, so SavePlaybookAgent.validate rejected all 12 agent_runs before draft or task creation | Pass fields through to runner. Verified isolated decline, task, audit, portfolio change and deduplication in apps/api/demo-journey.cjs. Prior failures retained. |
+
+### Contextual help and visual consistency
+
+| V06 | Medium | P2 | Select Sessions in Segments | Missing handler and later missing panel ref | Added SelectionAssistant in Layout, attached ref, verified positioning and follow-ups. |

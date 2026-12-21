@@ -1,3 +1,4 @@
+import { SelectionAssistant } from "./SelectionAssistant";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -66,6 +67,7 @@ export function Layout() {
   const navigate = useNavigate();
   const { sidebarCollapsed, setSidebarCollapsed } = usePreferences();
   const clock = useClock();
+  const { pathname } = useLocation();
 
 
   // Ctrl/Cmd+\ toggles the sidebar.
@@ -81,7 +83,7 @@ export function Layout() {
   }, [sidebarCollapsed, setSidebarCollapsed]);
 
   return (
-    <div className={`app-shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+    <div className={`app-shell${pathname === "/dashboard" ? "" : " neutral"}${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <aside className="sidebar material-nav">
         <div className="brand">
           {!sidebarCollapsed && <VerakisMark />}
@@ -137,9 +139,10 @@ export function Layout() {
           </button>
         </div>
       </header>
-      <main key={useLocation().pathname} className="main" id="workspace">
+      <main key={pathname} className="main" id="workspace">
         <Outlet />
       </main>
+      <SelectionAssistant key={'selection'+pathname} />
     </div>
   );
 }
