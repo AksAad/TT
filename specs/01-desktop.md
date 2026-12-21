@@ -13,3 +13,5 @@
 **Status** NOT IMPLEMENTED at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.
 
 Phase 1 safety increment PARTIAL. Verified calendar registration and gated dispatch tests, scheduler opt-out and revenue-first briefing. 218 tests passed. Desktop work follows.
+
+**Desktop verification** PARTIAL. Electron 45.8.2 opens the built application with sandbox and context isolation. Desktop smoke passed at minimum and larger window sizes including sign-in, chat, all navigation destinations, reload and logout. A dedicated API is still required. Distribution packaging, native OAuth and microphone permission flow remain open.

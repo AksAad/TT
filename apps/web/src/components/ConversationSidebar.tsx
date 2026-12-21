@@ -159,6 +159,7 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
     collapsed = false,
     onToggleCollapsed,
   } = props;
+  const [query, setQuery] = useState("");
   const [threads, setThreads] = useState<ChatThread[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [archivingId, setArchivingId] = useState<string | null>(null);
@@ -185,7 +186,7 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
   }, [refreshKey]);
 
   const onArchive = async (id: string) => {
-    if (!window.confirm("Archive this conversation? You can recover it by asking Verakion to find it again.")) {
+    if (!window.confirm("Archive this conversation? It will leave your recent conversations.")) {
       return;
     }
     setArchivingId(id);
@@ -200,6 +201,10 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
       setArchivingId(null);
     }
   };
+
+  const filtered = threads?.filter(t =>
+    [t.title, t.summary].join(" ").toLowerCase().includes(query.trim().toLowerCase())
+  ) ?? [];
 
   const content = (
     <>
@@ -238,7 +243,10 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
         )}
       </div>
 
+      <input type="search" className="input history-search" aria-label="Search recent conversations"
+        placeholder="Search conversations" value={query} onChange={e => setQuery(e.target.value)} />
       <div className="conversation-sidebar-section-label">Recent</div>
+      {threads?.length && !filtered.length ? <p className="muted">No matching conversations.</p> : null}
 
       <nav className="conversation-sidebar-list" aria-label="Recent conversations">
         {threads === null && <Loading label="Loading conversations" />}
@@ -249,7 +257,7 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
           </div>
         )}
         {threads !== null &&
-          threads.map((t) => {
+          filtered.map((t) => {
             const selected = t.id === currentThreadId;
             return (
               <div
@@ -353,7 +361,7 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
   }
 
   return (
-    <aside className="conversation-sidebar" aria-label="Conversation history">
+    <aside className="conversation-sidebar material-float" aria-label="Conversation history">
       {content}
     </aside>
   );

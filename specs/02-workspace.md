@@ -13,3 +13,5 @@
 **Status** PARTIAL at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.
 
 PARTIAL. Verified bearer POST, local rules using real tools, new thread, saved messages and reopened execution log. Local command example is “Schedule a call with [account] at [ISO timestamp with seconds and zone]”. A connected Google account books within policy. A disconnected account only prepares a link. Live inference and voice outstanding.
+
+**Desktop checkpoint** Verified local rule label, briefing, input visible at 960 x 640, risk lookup, persisted execution trace and recent-thread search. Design and screenshots reviewed using synthetic database records. No microphone control appears until a supported permission and transcription path exists.

@@ -1,11 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { applyTheme, getTheme } from "./theme";
+import "@fontsource-variable/geist/index.css";
 import "./styles.css";
 
-// Apply cached theme before first paint to avoid flash.
-applyTheme(getTheme());
+import "./materials.css";
+import { initializeWorkspaceAppearance } from "./theme";
+
+initializeWorkspaceAppearance();
 
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Root element #root not found");

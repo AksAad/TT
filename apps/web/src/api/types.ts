@@ -449,7 +449,7 @@ export interface AuditSummariesBatchResponse {
   existing: Record<string, string>;
 }
 
-export type ThemePreference = "light" | "dark";
+export type ThemePreference = "light";
 
 export interface DashboardHeaderMetrics {
   accountsAtRisk: number;

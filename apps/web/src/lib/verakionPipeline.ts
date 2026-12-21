@@ -208,7 +208,7 @@ export function entryFromStreamEvent(
 
 /** Convert a persisted TraceStep into a PipelineEntry. */
 export function entryFromTraceStep(s: TraceStep, index: number): PipelineEntry | null {
-  if (SKIP_TYPES.has(s.type)) return null;
+  if (s.type === "final" || SKIP_TYPES.has(s.type)) return null;
   const heur = heuristicPhase(s);
   return {
     id: `trace-${s.type}-${index}`,

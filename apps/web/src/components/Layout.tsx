@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { usePreferences } from "../auth/PreferencesContext";
-import { cycleTheme, type Theme } from "../theme";
+import { VerakisMark } from "./VerakisMark";
 
-type IconKey = "chart" | "list" | "agents" | "plug" | "scroll" | "gear" | "reports" | "spark";
+type IconKey = "chart" | "segments" | "list" | "agents" | "plug" | "scroll" | "gear" | "reports" | "spark";
 
 interface NavItem {
   to: string;
@@ -14,12 +14,13 @@ interface NavItem {
   end?: boolean;
 }
 
-// Nav order: Verakion → Dashboard → Accounts → Reports → Integrations → Audit → Settings.
 // Inbox intentionally removed — its workflow lives inside Verakion.
 const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Verakion", short: "VK", icon: "spark", end: true },
   { to: "/dashboard", label: "Dashboard", short: "DB", icon: "chart" },
   { to: "/accounts", label: "Accounts", short: "AC", icon: "list" },
+  { to: "/segments", label: "Segments", short: "SG", icon: "segments" },
+  { to: "/agents", label: "Agents", short: "AG", icon: "agents" },
   { to: "/reports", label: "Reports", short: "RP", icon: "reports" },
   { to: "/integrations", label: "Integrations", short: "IN", icon: "plug" },
   { to: "/audit", label: "Audit", short: "AU", icon: "scroll" },
@@ -27,8 +28,10 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 function NavIcon({ name }: { name: IconKey }) {
-  const common = { width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.75, "aria-hidden": true, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const common = { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.75, "aria-hidden": true, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   switch (name) {
+    case "segments":
+      return <svg {...common}><circle cx="9" cy="12" r="7" /><circle cx="15" cy="12" r="7" /></svg>;
     case "chart":
       return (<svg {...common}><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></svg>);
     case "list":
@@ -58,29 +61,12 @@ function useClock(): string {
   return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
-function ThemeIcon({ theme }: { theme: Theme }) {
-  if (theme === "light") {
-    return (
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="4" />
-        <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-      </svg>
-    );
-  }
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-    </svg>
-  );
-}
-
 export function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const { theme, setTheme, sidebarCollapsed, setSidebarCollapsed } = usePreferences();
+  const { sidebarCollapsed, setSidebarCollapsed } = usePreferences();
   const clock = useClock();
 
-  const nextLabel = `Switch to ${cycleTheme(theme)} theme`;
 
   // Ctrl/Cmd+\ toggles the sidebar.
   useEffect(() => {
@@ -96,14 +82,10 @@ export function Layout() {
 
   return (
     <div className={`app-shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
-      <aside className="sidebar">
+      <aside className="sidebar material-nav">
         <div className="brand">
-          {sidebarCollapsed ? "V" : (
-            <>
-              Verakis
-              <small>Customer Success Intelligence</small>
-            </>
-          )}
+          <VerakisMark />
+          {!sidebarCollapsed && <span>Verakis</span>}
         </div>
         <nav className="nav" aria-label="Primary">
           {NAV_ITEMS.map((item) => (
@@ -111,6 +93,7 @@ export function Layout() {
               key={item.to}
               to={item.to}
               end={item.end}
+              aria-label={item.label}
               title={item.label}
             >
               <span className="nav-icon" aria-hidden="true"><NavIcon name={item.icon} /></span>
@@ -119,18 +102,7 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <button
-          type="button"
-          className="sidebar-toggle"
-          onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={sidebarCollapsed ? "Expand sidebar (Ctrl+\\)" : "Collapse sidebar (Ctrl+\\)"}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            {sidebarCollapsed ? <polyline points="9 18 15 12 9 6" /> : <polyline points="15 18 9 12 15 6" />}
-          </svg>
-          <span className="nav-label">{sidebarCollapsed ? "Expand" : "Collapse"}</span>
-        </button>
+
       </aside>
       <header className="topbar">
         <div className="topbar-left">
@@ -146,19 +118,11 @@ export function Layout() {
               <line x1="9" y1="4" x2="9" y2="20" />
             </svg>
           </button>
-          <span className="topbar-brand">Verakis</span>
+          <span className="topbar-brand">Customer Success</span>
         </div>
         <div className="topbar-right">
           <span className="topbar-clock num" aria-label="Local time">{clock}</span>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => setTheme(cycleTheme(theme))}
-            aria-label={nextLabel}
-            title={nextLabel}
-          >
-            <ThemeIcon theme={theme} />
-          </button>
+
           <span className="topbar-user">{user?.name ?? user?.email ?? ""}</span>
           <button
             type="button"
@@ -172,7 +136,7 @@ export function Layout() {
           </button>
         </div>
       </header>
-      <main className="main">
+      <main className="main" id="workspace">
         <Outlet />
       </main>
     </div>

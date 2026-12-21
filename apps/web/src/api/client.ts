@@ -53,10 +53,14 @@ import type {
 } from "./types";
 
 export const API_BASE: string =
+  location.protocol === "verakis:" ? "http://127.0.0.1:4000" :
   (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:4000";
 
 const TOKEN_KEY = "verakis.token";
 const USER_KEY = "verakis.user";
+// Retire the recovered persistent browser credentials on first launch.
+localStorage.removeItem(TOKEN_KEY);
+localStorage.removeItem(USER_KEY);
 
 export class ApiError extends Error {
   code: string;
@@ -79,11 +83,11 @@ export class ApiError extends Error {
 }
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return sessionStorage.getItem(TOKEN_KEY);
 }
 
 export function getStoredUser(): User | null {
-  const raw = localStorage.getItem(USER_KEY);
+  const raw = sessionStorage.getItem(USER_KEY);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as User;
@@ -93,13 +97,13 @@ export function getStoredUser(): User | null {
 }
 
 export function setSession(token: string, user: User): void {
-  localStorage.setItem(TOKEN_KEY, token);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
+  sessionStorage.setItem(TOKEN_KEY, token);
+  sessionStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
 export function clearSession(): void {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(USER_KEY);
 }
 
 function redirectToLogin(): void {

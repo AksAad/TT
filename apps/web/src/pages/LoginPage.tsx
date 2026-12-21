@@ -1,3 +1,4 @@
+import { VerakisMark } from "../components/VerakisMark";
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -29,11 +30,11 @@ export function LoginPage() {
 
   return (
     <div className="login-wrap">
-      <div className="login-card">
+      <div className="login-card material-dialog">
         <div className="brand" style={{ border: "none", padding: "0 0 16px" }}>
-          VERAKIS
-          <small>Customer Success Intelligence</small>
+          <VerakisMark /> Verakis
         </div>
+        <h1 className="login-title">Sign in to Verakion</h1>
         {error != null && <ErrorPanel error={error} />}
         <form onSubmit={onSubmit}>
           <div className="field">
@@ -64,7 +65,6 @@ export function LoginPage() {
             {pending ? "Signing in…" : "Sign in"}
           </button>
         </form>
-        <p className="login-hint">Demo: admin@verakis.io / verakis-demo</p>
       </div>
     </div>
   );

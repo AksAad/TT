@@ -1,5 +1,15 @@
 # Verakis session context
 
+## Current milestone, desktop foundation and first chat flows
+
+On 2026-12-21 (workstation date), added apps/desktop/main.cjs and smoke.cjs, package scripts, Electron, Playwright Core and local Geist. Updated apps/web entry, CSS, theme, preferences, session client, Markdown, Layout, login, history, VerakionPage, pipeline and VerakisMark. Reused recovered routes and components. Superseded dark styles and removed the hardcoded login hint. A user must sign in at the start of each desktop session. The session token survives reload in sessionStorage and is cleared on logout. The first authenticated screen is Verakion. The desktop loads verakis://workspace/ with an independent API at http://127.0.0.1:4000. See apps/desktop/README.md.
+
+Verified pnpm run build, API typecheck, 222 passing tests across nine workspaces and pnpm test:desktop using isolated PostgreSQL. Inspected Electron screenshots at default and 960 x 640. Fixed narrow history wrapping, a redundant avatar after a turn and inaccurate link labels. Checked login, briefing, persisted trace, chat, search, all nine routes, reload and logout. No renderer errors or API warnings during the final navigation pass. These checks do not verify every operation on every route.
+
+At handoff the local demo API, disposable PostgreSQL on loopback port 54936 and preview http://127.0.0.1:3100 are running. The preview serves the latest renderer. Relaunch with pnpm desktop while that API runs. The temporary database is development-only. Its credentials are outside Git. Start a new dedicated dev stack using the instructions below after a reboot. The Impeccable updater added local .gemini/settings.json outside the delivery commits.
+
+Next implement phase 2 speech input with an Electron-compatible recognition adapter, explicit permission and editable transcript tests, then Tasks, Memory and Workflows views. Open issues include signed packaging, external OAuth browser handoff, a large renderer chunk, unsupported live verification and organization isolation. Direct schedule_call is automatic subject to authorization. Do not restore the earlier unconditional gate.
+
 ## Revenue reconciliation during desktop verification
 
 Opening all sections in Electron revealed that reports and dashboard counted only 40 percent of amber MRR and the report repeated a single value for 14 days. Changed briefing, dashboard, reports, scores repository, session digest, AI formatting and both report screens to show gross exposure and risk history valued at current MRR. No historical revenue records inferred. Verified SQL total $82,500 for four at-risk demo accounts, consistent across chat, dashboard and reports. The 201-account temporary-table PostgreSQL regression passed with day totals 0, 20100 and 20000. Build, existing 221 tests and Electron smoke passed. Next record and ship the desktop foundation.

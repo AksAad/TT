@@ -18,3 +18,12 @@ Phase 1 checkpoint. Direct chat bookings run automatically where policy permits.
 Stream checkpoint. Local provider supports a limited command set. Expand deterministic intents and contextual references under phase 3. Persisted trace display and disconnected booking labels corrected. Review legacy API clients for the POST transport change.
 
 P1 revenue history. The risk trend uses current MRR because no contract-value history exists. Add effective-dated billing records after provider ingestion and compare historical and current valuation. Benchmark the day-by-account query before enterprise rollout.
+
+### Desktop checkpoint
+
+|Priority|Item and reason for deferral|Dependency and proposed approach|
+|---|---|---|
+|P1|Desktop denies permissions by default. Voice and Google sign-in need scoped native integration.|Phase 2 speech and phase 6 OAuth. Request microphone only on user action and implement a validated system browser callback.|
+|P1|Session-only credentials require login after restart.|Before distribution evaluate OS-protected storage and session revocation. Never persist bearer tokens in plain local storage.|
+|P2|Current Electron build depends on a separately managed loopback API.|Phase 8. Add environment-bound service configuration, signed packaging, update testing and deployment checks.|
+|P2|Light surfaces verified primarily for chat. Long tables and forms require deeper review.|During each module phase test real data, keyboard access, reduced transparency and zoom.|

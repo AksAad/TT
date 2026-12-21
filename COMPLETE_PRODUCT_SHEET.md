@@ -6,9 +6,10 @@ Verakis helps a Customer Success manager find likely churn, identify causes and 
 |---|---|---|
 |0 Recovery|IMPLEMENTED|Audit, baseline build, isolated DB, tests, sign-in, visual inspection, feature specs and decision record.|
 |1 API and persistence|PARTIAL|Fastify REST /api/v1, Swagger, PostgreSQL repositories, typed validation, migrations, event bus, graceful shutdown and scheduler. Verify full authorization and failure paths.|
-|1 Desktop|NOT IMPLEMENTED|Secure Electron launch into Verakion, login when necessary, local preferences, reliable close, resize, navigation, light-only materials, keyboard and reduced motion.|
+|1 Desktop|PARTIAL|Secure Electron launch into Verakion, login when necessary, local preferences, reliable close, resize, navigation, light-only materials, keyboard and reduced motion.|
 |1 Sign-in|IMPLEMENTED|Password login verified using the isolated fixture.|
 |2 Chat|PARTIAL|New, list, archive, search, reload threads, context summaries, structured streaming, account references, live tool steps, past trace, errors and retries. Ask about risk, reasons, exposure, next actions, recent communications and pending approvals.|
+|2 Desktop workspace|IMPLEMENTED|Chat-first signed-in route, light materials, visible composer, briefing disclosure, account suggestions, title and summary search, restored threads, recorded execution details and links to all nine areas. Tested in Electron.|
 |2 Voice|NOT IMPLEMENTED|Permission, editable interim and final transcript, stop, errors and unsupported states via replaceable speech adapter.|
 |2 Verakion operations|PARTIAL|Approvals, rejection and edits, tasks, playbook initiation, workflows, inspect/manage memory and tool execution.|
 |3 Agent directory and crews|PARTIAL|Ten crews and fifteen agents in specs/03-crews.md. Directory, detail, capabilities, tools, status, history and observability must reflect actual runs.|

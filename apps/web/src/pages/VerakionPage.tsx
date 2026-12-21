@@ -36,6 +36,7 @@ import {
   type LandingSnapshot,
   type StreamEvent,
 } from "../api/verakion";
+import { VerakisMark } from "../components/VerakisMark";
 import { formatCurrency } from "../lib/format";
 import { Empty, Loading } from "../components/States";
 import { Markdown } from "../components/Markdown";
@@ -72,23 +73,6 @@ function readConvSidebarCollapsed(): boolean {
   } catch {
     return false;
   }
-}
-
-function StatPill({
-  label,
-  value,
-  hero,
-}: {
-  label: string;
-  value: string | number;
-  hero?: boolean;
-}) {
-  return (
-    <div className={`verakion-stat${hero ? " verakion-stat-hero" : ""}`}>
-      <div className="verakion-stat-label">{label}</div>
-      <div className="verakion-stat-value num">{value}</div>
-    </div>
-  );
 }
 
 interface InlineExecution {
@@ -163,6 +147,8 @@ function PlanCard({
 }
 
 interface ChatPanelProps {
+  landing: LandingSnapshot | null;
+  firstName?: string;
   onPlanChange: () => void;
   prefilledInput?: string;
   currentThreadId: string | null;
@@ -173,6 +159,8 @@ interface ChatPanelProps {
 }
 
 function ChatPanel({
+  landing,
+  firstName,
   onPlanChange,
   prefilledInput,
   currentThreadId,
@@ -512,12 +500,11 @@ function ChatPanel({
     void send(text);
   };
 
-  const SUGGESTIONS = [
-    "Show me accounts at risk this week",
-    "Summarize Acme Robotics for me",
-    "Draft outreach for Globex",
-    "Schedule a call with Initech",
-    "Create a follow-up task for Hooli next week",
+  const brief = landing?.suggestions.find(s => s.label.startsWith("Brief me on "));
+  const suggestions = [
+    "Which accounts are at risk?",
+    ...(brief ? [brief.label] : []),
+    "How much revenue is exposed?",
   ];
 
   // Derive the live pipeline steps from the running buffer.
@@ -536,16 +523,23 @@ function ChatPanel({
 
   return (
     <div className="verakion-chat">
-      <div className="verakion-chat-history" ref={scrollRef}>
+      <div className="verakion-chat-history" aria-live="polite" ref={scrollRef}>
         <div className="verakion-chat-inner">
           {messages.length === 0 && !busy && (
             <div className="verakion-empty">
-              <p className="verakion-empty-prompt">Try one of these to get started:</p>
+              <VerakisMark />
+              <h2>Good {landing?.timeOfDay ?? "day"}{firstName ? `, ${firstName}` : ""}.</h2>
+              {landing && (
+                <p className="portfolio-line">
+                  <strong>{formatCurrency(landing.counts.mrrAtRisk)}</strong> in monthly revenue at risk across{" "}
+                  <strong>{landing.counts.atRiskAccounts} {landing.counts.atRiskAccounts === 1 ? "account" : "accounts"}</strong>
+                </p>
+              )}
               <div className="verakion-suggestions">
-                {SUGGESTIONS.map((s) => (
+                {suggestions.map((s) => (
                   <button
                     key={s}
-                    className="suggestion"
+                    className="suggestion material-card"
                     type="button"
                     onClick={() => {
                       setInput(s);
@@ -553,6 +547,9 @@ function ChatPanel({
                     }}
                   >
                     {s}
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                      <path d="M6 18 18 6M6 6h12v12" />
+                    </svg>
                   </button>
                 ))}
               </div>
@@ -589,8 +586,11 @@ function ChatPanel({
                   )}
                   {/* Re-openable execution trace for past assistant messages. */}
                   {m.role === "assistant" && isPersisted && <ExecutionLog messageId={m.id} />}
+                  {isLastAssistant && !busy && runDurationMs !== null && (
+                    <span className="turn-duration">Completed in {runDurationMs} ms</span>
+                  )}
                   {/* Contextual follow-up chips below the latest assistant turn. */}
-                  {isLastAssistant && !busy && lastTurn && (
+                  {isLastAssistant && landing && !landing.localMode && !busy && lastTurn && (
                     <SuggestedActions ctx={lastTurn} onPick={sendSuggestion} />
                   )}
                 </div>
@@ -655,23 +655,6 @@ function ChatPanel({
             </div>
           )}
 
-          {/* Once finished, the inline executions are folded into the refreshed
-              message list; we keep the duration chip on the pipeline only while
-              the just-finished run still has a duration to report and there are
-              no further live entries. */}
-          {!busy && runDurationMs !== null && pipelineEntries.length === 0 && (
-            <div className="chat-msg chat-msg-assistant verakion-finished-pipeline">
-              <span className="chat-msg-avatar" aria-hidden="true">V</span>
-              <div className="chat-msg-content">
-                <ExecutionPipeline
-                  steps={buildSteps([], true)}
-                  finished
-                  durationMs={runDurationMs}
-                />
-              </div>
-            </div>
-          )}
-
           {error && (
             <div className="chat-msg chat-msg-assistant">
               <span className="chat-msg-avatar" aria-hidden="true">V</span>
@@ -686,7 +669,7 @@ function ChatPanel({
       <div className="verakion-input-wrap">
         <div className="verakion-input-inner">
           <form
-            className="verakion-input"
+            className="verakion-input material-input"
             onSubmit={(e) => {
               e.preventDefault();
               void send();
@@ -694,7 +677,8 @@ function ChatPanel({
           >
             <textarea
               ref={textareaRef}
-              placeholder="Ask Verakion anything…"
+              placeholder="Ask Verakion about your accounts…"
+              maxLength={8000}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
@@ -719,7 +703,7 @@ function ChatPanel({
             <span>
               <kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> for new line
             </span>
-            <span>{busy ? <span><kbd>Esc</kbd> to stop</span> : <span><kbd>Cmd</kbd>+<kbd>K</kbd> to focus</span>}</span>
+            <span>{busy ? <span><kbd>Esc</kbd> to stop</span> : <span><kbd>Ctrl</kbd>+<kbd>K</kbd> to focus</span>}</span>
           </div>
         </div>
       </div>
@@ -850,6 +834,7 @@ function useIsMobile(): boolean {
 export default function VerakionPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [landingError, setLandingError] = useState(false);
   const [landing, setLanding] = useState<LandingSnapshot | null>(null);
   const [tab, setTab] = useState<Tab>("chat");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -907,9 +892,10 @@ export default function VerakionPage() {
     () => async () => {
       try {
         const l = await verakionApi.landing();
+        setLandingError(false);
         setLanding(l);
       } catch {
-        // non-fatal — chat still works without landing counts.
+        setLandingError(true);
       }
     },
     [],
@@ -939,7 +925,6 @@ export default function VerakionPage() {
     setRefreshKey((k) => k + 1);
   };
 
-  const greeting = landing?.greeting ?? `Welcome${user ? `, ${user.name.split(" ")[0]}` : ""}.`;
 
   // Sidebar is shared between desktop (docked / rail) and mobile (drawer).
   const sidebar: ReactNode = (
@@ -978,39 +963,27 @@ export default function VerakionPage() {
                 <MenuIcon />
               </button>
             )}
-            {/* The backend now returns a multi-section markdown briefing (greeting,
-                state of the world, prepared, next actions, cost of inaction).
-                Render it as markdown inside a briefing surface — NOT as a giant
-                h1 — so bold/lists/headings format correctly. Falls back to a
-                plain headline for the short default when no landing is loaded. */}
-            {landing ? (
-              <div className="verakion-briefing chat-md">
-                <Markdown text={greeting} />
-              </div>
-            ) : (
-              <h1 className="verakion-h1">{greeting}</h1>
-            )}
+            <h1 className="verakion-h1">Verakion</h1>
+            {landing?.localMode && <span className="local-mode">Local rules</span>}
           </div>
+          {landing && (
+            <details className="brief-disclosure">
+              <summary>Daily briefing</summary>
+              <section className="material-dialog brief-content" aria-label="Daily briefing">
+                <Markdown text={landing.greeting} />
+                <p>Pending outreach {landing.counts.pendingOutreach} · Calls {landing.counts.pendingCalls} · Escalations {landing.counts.pendingEscalations}</p>
+              </section>
+            </details>
+          )}
+          {landingError && <button className="btn sm" onClick={() => void refreshLanding()}>Retry briefing</button>}
         </header>
 
-        {landing && (
-          <div className="verakion-stats">
-            {/* Revenue-first: MRR at risk is the hero tile, accounts secondary. */}
-            <StatPill label="MRR at risk" value={formatCurrency(landing.counts.mrrAtRisk)} hero />
-            <StatPill label="At-risk accounts" value={landing.counts.atRiskAccounts} />
-            <StatPill label="Outreach pending" value={landing.counts.pendingOutreach} />
-            <StatPill label="Calls pending" value={landing.counts.pendingCalls} />
-            <StatPill label="Escalations" value={landing.counts.pendingEscalations} />
-          </div>
-        )}
-
-        <div className="tabs" role="tablist">
+        <div className="tabs" role="group" aria-label="Verakion views">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
-              role="tab"
-              aria-selected={tab === t.id}
+              aria-pressed={tab === t.id}
               className={tab === t.id ? "active" : ""}
               onClick={() => setTab(t.id)}
             >
@@ -1022,6 +995,8 @@ export default function VerakionPage() {
         <div className="verakion-body">
           {tab === "chat" && (
             <ChatPanel
+              landing={landing}
+              firstName={user?.name.split(" ")[0]}
               onPlanChange={bump}
               prefilledInput={prefilledInput}
               currentThreadId={currentThreadId}

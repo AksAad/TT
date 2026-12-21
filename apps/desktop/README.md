@@ -1,0 +1,19 @@
+# Verakis desktop development
+
+The desktop app uses the recovered React renderer and Fastify API. Run the following from the repository root in PowerShell with the pinned pnpm version. Use a dedicated empty PostgreSQL database that supports pgcrypto. The Fastify entry runs pending migrations on startup.
+
+1. Install dependencies and build with `pnpm install --frozen-lockfile` and `pnpm run build`.
+2. Set DATABASE_URL to the development database in your shell. Set API_HOST to 127.0.0.1, API_PORT to 4000 and SCHEDULER_ENABLED to false. Provide a private JWT_SECRET. For local rules leave OpenRouter, Gemini, Anthropic and Google credentials unset. Keep any real keys outside version control. Run `pnpm migrate`. Only for a disposable demo database, run `pnpm seed` and use the demo credentials printed by that command.
+3. Start the API with `pnpm dev:api` and verify [health](http://127.0.0.1:4000/health). Keep this process running.
+4. In a second terminal launch `pnpm desktop` or use `pnpm dev:desktop` to rebuild the renderer first. No Vite server is needed. To use a browser during development run `pnpm dev:web` and open [the workspace](http://localhost:3100).
+5. Sign in, ask “Which accounts are at risk?” and open the execution log. To review a single account use “Brief me on” followed by its name. Recent conversation search matches titles and summaries. Closing Electron ends the desktop session. The API and database have independent lifecycles.
+
+## Scheduling
+
+An authorized scheduling command runs automatically by default. The local adapter recognizes `Schedule a call with [account] at [ISO timestamp]` with seconds and explicit time zone. It uses a 30-minute duration. The provider checks the primary calendar before insertion. Explicit review, block and budget policies still apply. Google sends updates to supplied attendees. A Teams link alone does not create a meeting. Do not test against a customer calendar.
+
+## Verification
+
+Use `pnpm test` with a dedicated DATABASE_URL. For the desktop check, start the seeded local API with external providers disabled and set VERAKIS_TEST_EMAIL and VERAKIS_TEST_PASSWORD in the test shell. Run `pnpm test:desktop`. This creates a local conversation and uses a disposable Electron profile.
+
+The renderer runs under a custom protocol with a fixed loopback API, local fonts and restricted links. The current development build does not include signed installers, native microphone access or the Google authorization handoff.
