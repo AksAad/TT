@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Phase 1, automatic scheduling correction
+
+The latest user direction supersedes the interim calendar approval requirement. Explicit scheduling instructions run automatically for authorized users unless a matching policy restricts execution. Changed agent-loop, tools, specialist and coordinator instructions, plan context and Google availability handling. Mock booking, policy, viewer and conflict tests passed within 96 API tests. No live event created. Replaced capped account reads in landing and risk lookup. Isolated health, browser login and briefing verified. SQL reports four at-risk demo accounts totaling $82,500 MRR. No API warnings or exceptions observed. Next implement the desktop renderer and authenticated stream.
+
 ## Phase 1, safety and baseline
 
 Updated apps/api/src/agents calendar metadata, agent prompts and loop tests. Calendar chat now proposes first. Fixed scheduler configuration parsing and tested false/0. Updated packages/ai briefing and tests to check revenue-first language without equating missing data with a secure portfolio. All 218 tests passed including PostgreSQL. Rebuilt API and AI, restarted the isolated API with scheduling disabled, checked health, signed in and inspected the briefing again on the same ports. No Google action tested or taken. Next add the desktop shell and authenticated chat transport.

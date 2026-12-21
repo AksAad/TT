@@ -11,3 +11,7 @@
 **Acceptance and tests** Test DST, conflicting slots, confirmation after outreach, duplicate callbacks, denied approvals, cancellation, timeline and post-meeting tasks with adapter.
 
 **Status** PARTIAL at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.
+
+**Current user direction** Minimize human review. A direct schedule_call instruction from an authorized operator books automatically. No extra approval step by default. Honor explicit per-account and per-user policy blocks, review rules and budgets. Verify availability before writing. A disconnected Teams fallback produces a link only. Background automation still needs its own authorization. Google event insertion sends updates to supplied attendees.
+
+**Verification** Mock Google via the real agent loop. One booking with autonomous status and audit, no writes on conflict, denied roles or block. Explicit review policy produces a pending plan. Live Google and durable deduplication outstanding.

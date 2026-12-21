@@ -270,7 +270,11 @@ export async function getBusyIntervals(
   });
   if (!res.ok) throw new Error(`Calendar freeBusy failed: ${res.status} ${await res.text()}`);
   const j = (await res.json()) as { calendars: { primary: { busy: Array<{ start: string; end: string }> } } };
-  return j.calendars.primary.busy ?? [];
+  const primary = j.calendars?.primary;
+  if (!Array.isArray(primary?.busy) || ("errors" in primary && primary.errors)) {
+    throw new Error("Calendar availability could not be verified.");
+  }
+  return primary.busy;
 }
 
 // ---------------------------------------------------------------------------

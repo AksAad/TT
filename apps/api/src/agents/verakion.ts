@@ -19,7 +19,7 @@
  *
  * History note:
  *   - The legacy regex-based chat() / ruleBased() router was removed. The
- *     SSE stream at `GET /api/v1/verakion/stream` is the single chat
+ *     SSE stream at `POST /api/v1/verakion/stream` is the single chat
  *     surface, which routes through the LLM orchestrator + subagents.
  *
  * Memory:
@@ -118,7 +118,7 @@ export class VerakionService {
     const [latestScores, accounts, proposals, openTasks, pending, threadList, executedPlans, digest] =
       await Promise.all([
         this.c.repos.scores.allLatest(),
-        this.c.repos.accounts.list({ pageSize: 500 }),
+        this.c.repos.accounts.all(),
         this.c.repos.proposals.listActive(200),
         this.c.repos.tasks.list({ status: "open" }),
         this.plans.listForUser(userId, "proposed", 10),
@@ -128,7 +128,7 @@ export class VerakionService {
         this.plans.listForUser(userId, "executed", 100),
         computeDigest(this.c, userId, lastBriefedAt),
       ]);
-    const accountById = new Map(accounts.items.map((a) => [a.id, a]));
+    const accountById = new Map(accounts.map((a) => [a.id, a]));
 
     // Build a fully-enriched at-risk set with impact score so we can rank
     // recommendations by risk x MRR x renewal proximity rather than risk alone.
@@ -312,7 +312,7 @@ export class VerakionService {
     await this.plans.setStatus(planId, "executing", { decidedBy: userId, decisionReason: reason ?? "approved" });
     const started = Date.now();
     try {
-      const ctx: VerakionContext = { c: this.c, userId, threadId: plan.threadId };
+      const ctx: VerakionContext = { c: this.c, userId, threadId: plan.threadId, approvedByUser: true };
       const result = await tool.execute(ctx, plan.arguments);
       const updated = await this.plans.setStatus(planId, "executed", { decidedBy: userId });
       await this.executions.record({

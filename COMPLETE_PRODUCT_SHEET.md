@@ -26,7 +26,7 @@ Verakis helps a Customer Success manager find likely churn, identify causes and 
 |6 Live Google and model validation|BLOCKED|Authorized test accounts and provider configuration required for live verification. Local adapters must identify themselves.|
 |6 Gmail|PARTIAL|Thread retrieval, search, account matching, summaries, personalized drafting, recipient validation, scheduling, conditional sequences, reminders, delivery, reply cancellation and retries. Draft only, explicit approval or authorized automatic.|
 |6 Calendar|PARTIAL|Discover calendars, read events, availability, conflicts, invitations, time zones, create, move, cancel, reminders, account history, briefing and post-meeting tasks.|
-|6 Integrated recovery|NOT IMPLEMENTED|Detect decline or unanswered thread, diagnose, draft, authorize outreach, propose slots, confirm, authorize booking, update timeline, brief and schedule follow-up. Deduplicate, suppress, cancel, retry within limits and audit each step.|
+|6 Integrated recovery|NOT IMPLEMENTED|Detect decline or unanswered thread, diagnose, draft, authorize outreach, propose slots, confirm, automatically book within policy, update timeline, brief and schedule follow-up. Deduplicate, suppress, cancel, retry within limits and audit each step.|
 |7 Audit|PARTIAL|Agent actions, executions, approvals, workflow, integration and security events with tamper protection.|
 |7 Settings|PARTIAL|Organization, roles, users, permissions, provider, autonomy, integrations and application preferences.|
 |7 Security|PARTIAL|Authentication, server RBAC, token protection, input validation, safe tools and secrets. Verify authorization at execution time and bounded failure recovery.|
@@ -41,4 +41,4 @@ React presents server results. Fastify authenticates requests and invokes domain
 
 ### Phase 1 evidence
 
-IMPLEMENTED for deterministic briefing behavior, scheduler opt-out and the registered chat calendar approval flag. Approval through live Google remains PARTIAL.
+IMPLEMENTED for deterministic briefing behavior, scheduler opt-out and automatic scheduling dispatch on an instructed call with account policy checks. Approval through live Google remains PARTIAL.

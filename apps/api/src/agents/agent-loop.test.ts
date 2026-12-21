@@ -8,7 +8,7 @@
  * assistant message and close the stream cleanly.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { providerErrorApology, runAgentLoop, type AgentEvent } from "./agent-loop";
 import {
   ChatRequest,
@@ -443,6 +443,60 @@ describe("runAgentLoop auto-execution", () => {
 });
 
 
-it("routes the registered calendar tool through explicit plan approval", () => {
-  expect(TOOL_REGISTRY.get("schedule_call")?.requiresApproval).toBe(true);
+describe("automatic schedule_call with a mock Google adapter", () => {
+  async function book(mode?: string, busy = false, role = "cs_manager") {
+    const { plans, executions, audit, state } = makeInMemoryRepos();
+    const startTime = new Date(Date.now() + 86400000).toISOString();
+    const endTime = new Date(Date.parse(startTime) + 1800000).toISOString();
+    const insert = vi.fn().mockResolvedValue({ id: "call" });
+    const ctx = { userId: "u", threadId: "t", c: {
+      google: { status: async () => ({ connected: true }), getAccessToken: async () => "mock" },
+      repos: {
+        users: { get: async () => ({ role }) },
+        approvalPolicies: { resolve: async () => mode ? { mode } : null },
+        accounts: { get: async () => ({ id: "a", name: "Test", mrr: 0 }) },
+        scores: { latest: async () => null }, scheduledCalls: { insert },
+      },
+    } } as unknown as VerakionContext;
+    const fetchMock = vi.fn(async (url: URL | string) => {
+      if (String(url).endsWith("freeBusy")) {
+        return Response.json({ calendars: { primary: { busy: busy ? [{ start: startTime, end: endTime }] : [] } } });
+      }
+      return Response.json({ id: "event", start: { dateTime: startTime }, end: { dateTime: endTime } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const events = await collect(runAgentLoop({
+        client: scriptedToolCallClient("schedule_call", { accountId: "a", startTime, endTime }),
+        initialUser: "Schedule a call", model: "test", systemPrompt: "test", tools: [],
+        ctx, plans, executions, audit, maxIterations: 3,
+      }));
+      return { state, insert, fetchMock, events };
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+
+  it("checks availability, creates one event and records the autonomous result without a review", async () => {
+    const { state, insert, fetchMock } = await book();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ externalEventId: "event" }));
+    expect(state.statusTransitions.map(s => s.status)).toEqual(["executing", "autonomous"]);
+    expect(state.auditRows).toHaveLength(1);
+  });
+
+  it("only queues review if the policy requests it", async () => {
+    const { state, fetchMock } = await book("always_require");
+    expect(state.planInserts).toBe(1);
+    expect(state.executions).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not book conflicting slots or bypass a block or a viewer role", async () => {
+    const conflict = await book(undefined, true);
+    expect(conflict.fetchMock).toHaveBeenCalledTimes(1);
+    expect(conflict.insert).not.toHaveBeenCalled();
+    expect((await book("block")).fetchMock).not.toHaveBeenCalled();
+    expect((await book(undefined, false, "readonly")).fetchMock).not.toHaveBeenCalled();
+  });
 });

@@ -245,7 +245,7 @@ export async function* runAgentLoop(opts: AgentLoopOptions): AsyncGenerator<Agen
             content: proposal.preview,
             name: tool.name,
           });
-        } else if (!tool.requiresApproval && opts.executions && opts.audit) {
+        } else if (!tool.requiresApproval && !proposal.needsReview && opts.executions && opts.audit) {
           // ---- auto-execution branch ----
           // User-instructed safe action. Persist plan as 'autonomous',
           // execute immediately, record audit + execution rows, and surface
@@ -461,7 +461,7 @@ function renderAutoExecResult(
   links: Record<string, string | null>,
 ): string {
   const parts: string[] = [];
-  parts.push(`Done. ${preview}`);
+  parts.push(result.provider === "teams_deeplink" ? "Prepared a Teams link. No event was booked." : `Done. ${preview}`);
 
   // "Why this account" reasoning so the orchestrator's synthesis justifies the
   // action in business terms rather than just announcing it.

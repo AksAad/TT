@@ -27,6 +27,7 @@
  *
  *     requiresApproval: false — safe actions the user explicitly instructed
  *                               (generate_outreach creates a DRAFT only,
+ *                               schedule_call checks booking policies,
  *                               create_task is internal). Loop persists an
  *                               agent_plans row with status 'autonomous',
  *                               executes immediately, records execution +
@@ -38,6 +39,7 @@
  *
  * Tools never call each other. The agent orchestrates them.
  */
+import { z } from "zod";
 import type { Container } from "../container";
 import { computeImpact } from "../services/impact-score";
 
@@ -45,9 +47,11 @@ export interface VerakionContext {
   c: Container;
   userId: string;
   threadId: string;
+  approvedByUser?: boolean;
 }
 
 export interface PlanProposal {
+  needsReview?: boolean;
   preview: string;
   rationale: string;
   /** Reserved field — confidence is intentionally not surfaced; always 0. */
@@ -91,14 +95,12 @@ const listAtRiskAccounts: VerakionTool = {
   requiresApproval: true, // read-only path does not invoke this; loop short-circuits
 
   async plan(ctx) {
-    const accounts = (await ctx.c.repos.accounts.list({ pageSize: 200 })).items;
-    const enriched: Array<{ name: string; score: number; mrr: number; renewal: string | null }> = [];
-    for (const a of accounts) {
-      const s = await ctx.c.repos.scores.latest(a.id);
-      if (s && s.score >= 40) {
-        enriched.push({ name: a.name, score: s.score, mrr: Number(a.mrr ?? 0), renewal: a.renewalDate });
-      }
-    }
+    const [accounts, scores] = await Promise.all([ctx.c.repos.accounts.all(), ctx.c.repos.scores.allLatest()]);
+    const byId = new Map(accounts.map((a) => [a.id, a]));
+    const enriched = scores.flatMap(({ accountId, score }) => {
+      const a = byId.get(accountId);
+      return a && score >= 40 ? [{ name: a.name, score, mrr: Number(a.mrr ?? 0), renewal: a.renewalDate }] : [];
+    });
     enriched.sort((a, b) => b.score - a.score);
     const totalMrr = enriched.reduce((sum, e) => sum + e.mrr, 0);
     const lines = enriched
@@ -343,32 +345,55 @@ const createTask: VerakionTool = {
 };
 
 // ---------------------------------------------------------------------------
-// Calendar writes and external links require an explicit plan approval.
+// Direct scheduling instructions run once unless an explicit policy restricts them.
+async function bookingPolicy(ctx: VerakionContext, accountId: string) {
+  const actor = await ctx.c.repos.users.get(ctx.userId);
+  if (!actor || !["cs_manager", "cs_leadership", "revops", "admin"].includes(actor.role)) {
+    throw new Error("Scheduling requires Customer Success write access.");
+  }
+  const rule = await ctx.c.repos.approvalPolicies.resolve(ctx.userId, "schedule.book_call", accountId);
+  if (rule?.mode === "block") throw new Error("Booking blocked by policy.");
+  const needsReview = rule?.mode === "always_require" || rule?.mode === "require_each"
+    || (rule?.mode === "approve_once" && !rule.budgetRemaining);
+  return { rule, needsReview };
+}
+
+const meeting = z.object({
+  startTime: z.string().datetime({ offset: true }),
+  endTime: z.string().datetime({ offset: true }),
+  attendees: z.array(z.string().email()).max(50).default([]),
+}).refine(({ startTime, endTime }) =>
+  Date.parse(startTime) > Date.now() && Date.parse(endTime) > Date.parse(startTime),
+  "Select a future time and a later end time.");
+
 const scheduleCall: VerakionTool = {
   name: "schedule_call",
   description: "Schedule a call on the account using Google Calendar (or a Teams deep-link if Google not connected).",
-  requiresApproval: true,
+  requiresApproval: false,
 
   async plan(ctx, args) {
-    const a = await findAccount(ctx, args.accountId as string, args.accountName as string | undefined);
-    if (!a) {
-      return {
-        preview: `I couldn't find an account matching "${args.accountName ?? args.accountId}".`,
-        rationale: "Unknown account.",
-        confidence: 0,
-        supporting: [],
-        arguments: args,
-      };
+    let accountId = args.accountId as string | undefined;
+    if (!accountId && typeof args.accountName === "string" && args.accountName.trim()) {
+      const name = args.accountName.trim();
+      const matches = await ctx.c.repos.accounts.list({ search: name, pageSize: 5 });
+      const exact = matches.items.filter((a) => a.name.toLowerCase() === name.toLowerCase());
+      if (matches.total === 1) accountId = matches.items[0].id;
+      else if (matches.total <= 5 && exact.length === 1) accountId = exact[0].id;
     }
-    const startTime = String(args.startTime ?? defaultCallStart());
-    const endTime = String(args.endTime ?? defaultCallEnd(startTime));
-    const attendees = (args.attendees as string[] | undefined) ?? [];
+    const a = accountId && await ctx.c.repos.accounts.get(accountId);
+    if (!a) throw new Error("Specify a single matching account to schedule a call.");
+    const { needsReview } = await bookingPolicy(ctx, a.id);
+    const start = String(args.startTime ?? defaultCallStart());
+    const { startTime, endTime, attendees } = meeting.parse({
+      startTime: start, endTime: args.endTime ?? defaultCallEnd(start), attendees: args.attendees,
+    });
     const agenda = String(args.agenda ?? `Customer success review with ${a.name}`);
     const googleStatus = await ctx.c.google.status(ctx.userId);
     const provider = googleStatus.connected ? "google" : "teams_deeplink";
     const risk = await ctx.c.repos.scores.latest(a.id);
     const why = buildWhyThisAccount(a, risk);
     return {
+      needsReview,
       preview:
         `Scheduling a call with **${a.name}** at ${new Date(startTime).toLocaleString()}.\n` +
         `Provider: ${provider}${provider === "google" ? " (Google Meet link will be created)" : " (Teams deep-link)"}\n` +
@@ -376,7 +401,7 @@ const scheduleCall: VerakionTool = {
         `Agenda: ${agenda}`,
       rationale:
         provider === "google"
-          ? "Approving this plan will create a Google Calendar event."
+          ? "Google account is connected — booking directly."
           : "Google not connected — falling back to Teams deep-link.",
       confidence: 0,
       supporting: [a.name],
@@ -387,14 +412,26 @@ const scheduleCall: VerakionTool = {
 
   async execute(ctx, args) {
     const accountId = String(args.accountId);
-    const provider = (args.provider as "google" | "teams_deeplink") ?? "google";
+    const times = meeting.parse(args);
+    const provider = z.enum(["google", "teams_deeplink"]).parse(args.provider);
+    const authorize = async () => {
+      const { rule, needsReview } = await bookingPolicy(ctx, accountId);
+      if (ctx.approvedByUser) return;
+      if (needsReview) throw new Error("Booking policy now requires review.");
+      if (rule?.mode === "approve_once" && await ctx.c.repos.approvalPolicies.consumeBudget(rule.id) === null) {
+        throw new Error("Booking authorization has expired.");
+      }
+    };
     const account = await ctx.c.repos.accounts.get(accountId);
     if (!account) throw new Error("Account vanished between plan and execute.");
     const risk = await ctx.c.repos.scores.latest(accountId);
     const why = buildWhyThisAccount(account, risk);
     if (provider === "google") {
       const accessToken = await ctx.c.google.getAccessToken(ctx.userId);
-      const { createCalendarEvent } = await import("../integrations/google.js");
+      const { createCalendarEvent, getBusyIntervals } = await import("../integrations/google.js");
+      const busy = await getBusyIntervals(accessToken, times.startTime, times.endTime);
+      if (busy.length) throw new Error("This time conflicts with an existing event. Choose another slot.");
+      await authorize();
       const event = await createCalendarEvent(accessToken, {
         summary: `Customer Success Review — ${account.name}`,
         description: String(args.agenda),
@@ -430,6 +467,7 @@ const scheduleCall: VerakionTool = {
         links,
       };
     }
+    await authorize();
     const { teamsMeetingDeepLink } = await import("../integrations/google.js");
     const link = teamsMeetingDeepLink(
       `Customer Success Review`,
@@ -598,7 +636,7 @@ const TOOL_LABEL: Record<string, string> = {
   summarize_account: "Reviewing account health",
   generate_outreach: "Drafting outreach",
   create_task: "Creating follow-up task",
-  schedule_call: "Preparing meeting proposal",
+  schedule_call: "Checking meeting availability",
   query_audit: "Reviewing audit history",
   probe_connector_health: "Checking connector health",
 };

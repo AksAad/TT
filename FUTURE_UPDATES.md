@@ -13,4 +13,4 @@ Current requirements remain in COMPLETE_PRODUCT_SHEET.md. This log records depen
 |P2|Connector monitoring and trace export lack operational evidence.|After scheduler verification. Add bounded probes and redacted metrics.|
 |P3|Expansion signals, Slack, Stripe and warehouse adapters are historical opportunities.|After core retention workflow. Define least-privilege manifests and evaluate demand.|
 
-Phase 1 checkpoint. The chat calendar tool now requires approval. The P0 policy item remains open for alternate execution paths, concurrency and other tools.
+Phase 1 checkpoint. Direct chat bookings run automatically where policy permits. The landing and risk tool limits are removed. Profile all-account reads and migrate to scoped SQL aggregates. The P0 policy item remains open for alternate execution paths, concurrency and other tools.
