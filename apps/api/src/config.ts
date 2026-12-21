@@ -17,7 +17,7 @@ const schema = z.object({
   SEGMENT_HEALTH_CRON: z.string().default("0 8 * * 1"),
   QBR_PREP_CRON: z.string().default("0 */6 * * *"),
   ANOMALY_POLL_CRON: z.string().default("*/15 * * * *"),
-  SCHEDULER_ENABLED: z.coerce.boolean().default(true),
+  SCHEDULER_ENABLED: z.enum(["true", "false", "1", "0"]).default("true").transform((v) => v === "true" || v === "1"),
   NODE_ENV: z.string().default("development"),
   // Google OAuth (Calendar + Gmail). Empty means Google integration is disabled
   // and the UI falls back to mailto: / Teams deep-links per EP2/EP3.

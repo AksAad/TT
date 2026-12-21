@@ -47,7 +47,7 @@ describe("BriefingGenerator deterministic fallback", () => {
     expect(res.source).toBe("deterministic");
 
     // Time-of-day greeting
-    expect(res.text).toMatch(/Good morning, Akshat\./);
+    expect(res.text).toMatch(/Good morning, Akshat\b/);
 
     // Date metadata returned to caller
     expect(res.timeOfDay).toBe("morning");
@@ -56,11 +56,11 @@ describe("BriefingGenerator deterministic fallback", () => {
     expect(res.dayOfWeek.length).toBeGreaterThan(0);
 
     // "It's <weekday>, <Month Day>." appears in the greeting line
-    expect(res.text).toMatch(/It's \w+, \w+ \d{1,2}/);
+    expect(res.text).toMatch(/it's \w+, \w+ \d{1,2}/i);
 
     // State of the world section names the counts
-    expect(res.text).toMatch(/State of the world/);
-    expect(res.text).toMatch(/4 accounts need attention/);
+    expect(res.text).toMatch(/^\$83K in recurring revenue is exposed/);
+    expect(res.text).toMatch(/across 4 accounts/);
     expect(res.text).toMatch(/\$83K/);
 
     // Already prepared section names the pending counts
@@ -94,7 +94,8 @@ describe("BriefingGenerator deterministic fallback", () => {
     });
     expect(res.source).toBe("deterministic");
     expect(res.text).toMatch(/Good afternoon, there/);
-    expect(res.text).toMatch(/quiet today/);
+    expect(res.text).toMatch(/No accounts are flagged in the available data/);
+    expect(res.text).not.toContain("portfolio is secure");
   });
 });
 

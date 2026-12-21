@@ -11,3 +11,5 @@
 **Acceptance and tests** Build, launch, log in, inspect small and large screenshots, verify DB health, unauthorized response, deep link reload and close. Regression test revenue-first brief and approval gate.
 
 **Status** NOT IMPLEMENTED at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.
+
+Phase 1 safety increment PARTIAL. Verified calendar registration and gated dispatch tests, scheduler opt-out and revenue-first briefing. 218 tests passed. Desktop work follows.

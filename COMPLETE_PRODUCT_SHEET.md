@@ -38,3 +38,7 @@ Verakis helps a Customer Success manager find likely churn, identify causes and 
 The existing rank order is readonly, cs_manager, cs_leadership or revops, then admin. Viewers inspect scoped evidence. Managers review accounts, draft, propose, approve within policy and track tasks. Leadership and RevOps review portfolio results and policy effectiveness. Admins configure users, connectors and guardrails. Rank alone never authorizes external communication.
 
 React presents server results. Fastify authenticates requests and invokes domain services through the existing container and plugin contracts. PostgreSQL records users, accounts, signals, scores, narratives, counterfactuals, outreach, tasks, proposals, approvals, executions, outcomes, audit logs, integrations, meetings, threads, messages, plans, memory and traces. Add organizations, contact and message links, saved segments, workflows, goals, jobs and idempotency keys. Keep provider credentials outside the renderer. A user can move from a ranked risk to account evidence, challenge a recommendation, approve or reject a specific action, inspect execution history and compare the observed outcome with the original score.
+
+### Phase 1 evidence
+
+IMPLEMENTED for deterministic briefing behavior, scheduler opt-out and the registered chat calendar approval flag. Approval through live Google remains PARTIAL.

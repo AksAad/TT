@@ -441,3 +441,8 @@ describe("runAgentLoop auto-execution", () => {
     });
   });
 });
+
+
+it("routes the registered calendar tool through explicit plan approval", () => {
+  expect(TOOL_REGISTRY.get("schedule_call")?.requiresApproval).toBe(true);
+});

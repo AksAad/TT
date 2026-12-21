@@ -118,7 +118,7 @@ The VERY FIRST sentence MUST lead with the dollar figure of recurring revenue
 at risk, not the account count. Use this exact shape:
   "$83K in recurring revenue is exposed across 4 accounts."
 Then, and only then, give the time-aware greeting context. If nothing is at
-risk, open with a single calm line saying revenue is secure today.
+risk, open with a single calm line saying no accounts are flagged in the available data.
 
 Write the briefing as markdown with these sections in this order:
 
@@ -255,7 +255,7 @@ export function buildDeterministicBriefing(
 
   // 1. Revenue-first opener.
   if (input.atRiskCount === 0) {
-    lines.push(`No recurring revenue is exposed today — your portfolio is secure. ${greetingClause}`);
+    lines.push(`No accounts are flagged in the available data. ${greetingClause}`);
     const since = buildSinceSection(input.digest);
     if (since.length > 0) {
       lines.push("");

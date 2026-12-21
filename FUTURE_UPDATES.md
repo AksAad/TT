@@ -12,3 +12,5 @@ Current requirements remain in COMPLETE_PRODUCT_SHEET.md. This log records depen
 |P2|Large initial web bundle and dense legacy tables.|After workspace changes. Split routes, profile rendering and check keyboard access with 100k accounts.|
 |P2|Connector monitoring and trace export lack operational evidence.|After scheduler verification. Add bounded probes and redacted metrics.|
 |P3|Expansion signals, Slack, Stripe and warehouse adapters are historical opportunities.|After core retention workflow. Define least-privilege manifests and evaluate demand.|
+
+Phase 1 checkpoint. The chat calendar tool now requires approval. The P0 policy item remains open for alternate execution paths, concurrency and other tools.

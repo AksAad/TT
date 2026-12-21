@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Phase 1, safety and baseline
+
+Updated apps/api/src/agents calendar metadata, agent prompts and loop tests. Calendar chat now proposes first. Fixed scheduler configuration parsing and tested false/0. Updated packages/ai briefing and tests to check revenue-first language without equating missing data with a secure portfolio. All 218 tests passed including PostgreSQL. Rebuilt API and AI, restarted the isolated API with scheduling disabled, checked health, signed in and inspected the briefing again on the same ports. No Google action tested or taken. Next add the desktop shell and authenticated chat transport.
+
 ## Recovery round, 2026-12-21 (workstation date)
 
 Phase 0 completed on the recovered temp baseline ee5fc0c. Remote AksAad/TT has the same single commit. Work continues on codex/verakis-desktop. Both supplied briefs override historical guidance. Read COMPLETE_PRODUCT_SHEET.md for scope, specs/RECOVERY.md for evidence and apps/web/DESIGN.md for materials.

@@ -27,8 +27,6 @@
  *
  *     requiresApproval: false — safe actions the user explicitly instructed
  *                               (generate_outreach creates a DRAFT only,
- *                               schedule_call creates a calendar event the
- *                               user owns + Meet link with no email sent,
  *                               create_task is internal). Loop persists an
  *                               agent_plans row with status 'autonomous',
  *                               executes immediately, records execution +
@@ -345,16 +343,11 @@ const createTask: VerakionTool = {
 };
 
 // ---------------------------------------------------------------------------
-// Tool: schedule_call — books a Google Calendar event. Auto-executes.
-// ---------------------------------------------------------------------------
-// Why auto-execute: the call is on the CSM's own calendar with a Meet link
-// the CSM can edit or delete; we do not send invite emails to the customer
-// without explicit confirmation through Calendar's own send-update prompt.
-// The user said "schedule a call" — schedule it.
+// Calendar writes and external links require an explicit plan approval.
 const scheduleCall: VerakionTool = {
   name: "schedule_call",
   description: "Schedule a call on the account using Google Calendar (or a Teams deep-link if Google not connected).",
-  requiresApproval: false,
+  requiresApproval: true,
 
   async plan(ctx, args) {
     const a = await findAccount(ctx, args.accountId as string, args.accountName as string | undefined);
@@ -383,7 +376,7 @@ const scheduleCall: VerakionTool = {
         `Agenda: ${agenda}`,
       rationale:
         provider === "google"
-          ? "Google account is connected — booking directly."
+          ? "Approving this plan will create a Google Calendar event."
           : "Google not connected — falling back to Teams deep-link.",
       confidence: 0,
       supporting: [a.name],
@@ -605,7 +598,7 @@ const TOOL_LABEL: Record<string, string> = {
   summarize_account: "Reviewing account health",
   generate_outreach: "Drafting outreach",
   create_task: "Creating follow-up task",
-  schedule_call: "Creating Google Meet link",
+  schedule_call: "Preparing meeting proposal",
   query_audit: "Reviewing audit history",
   probe_connector_health: "Checking connector health",
 };
