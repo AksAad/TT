@@ -1,0 +1,13 @@
+# Desktop and foundation
+
+**Objective** A manager needs a reliable, readable daily workspace.
+
+**Requirements and journey** Open Verakion after authentication, collapse navigation, resize, visit all nine destinations, close and relaunch. Preserve local preferences. Light materials only.
+
+**Architecture, data and APIs** Electron loads built Vite assets through a restricted app protocol with BrowserRouter. Independent local Fastify and PostgreSQL. Keep /auth/login and /auth/me. Reuse glass materials per apps/web/DESIGN.md.
+
+**Security and permissions** Sandbox and isolate renderer, deny untrusted navigation, permissions and new windows. Follow [Electron guidance](https://www.electronjs.org/docs/latest/tutorial/security). Require explicit approval for calendar writes.
+
+**Acceptance and tests** Build, launch, log in, inspect small and large screenshots, verify DB health, unauthorized response, deep link reload and close. Regression test revenue-first brief and approval gate.
+
+**Status** NOT IMPLEMENTED at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.

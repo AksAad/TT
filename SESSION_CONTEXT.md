@@ -1,0 +1,11 @@
+# Verakis session context
+
+## Recovery round, 2026-12-21 (workstation date)
+
+Phase 0 completed on the recovered temp baseline ee5fc0c. Remote AksAad/TT has the same single commit. Work continues on codex/verakis-desktop. Both supplied briefs override historical guidance. Read COMPLETE_PRODUCT_SHEET.md for scope, specs/RECOVERY.md for evidence and apps/web/DESIGN.md for materials.
+
+Reviewed Git history, tracked files, handover, context, claude, specs, ADR-004, workflow notes, Compose, manifests, migrations, auth, services, agents, Google and React surfaces. Added the three tracking documents, feature specs, product and design references. No initial application rewrite. Reuse Fastify, PostgreSQL, domain packages and React Router. Electron will serve built React assets in an isolated renderer.
+
+pnpm run build succeeded on Node 25.9.0 and pnpm 11.5.3. Ran pnpm -r --no-bail test against a fresh disposable PostgreSQL instance. 214 passed, 2 failed in packages/ai/src/briefing-generator.test.ts. All 92 API tests passed, including four real database tests. Docker engine unavailable. No personal .env, existing database, provider keys, outbound messages or live Google services used. Bootstrapped all nine migrations and ran existing seed only in disposable storage. /health returned ok. Signed in via Edge and inspected the recovered workspace with 12 demo accounts. Composer below viewport at 1350 x 840. Chat requires a provider key.
+
+Running at recovery check were http://127.0.0.1:3100 and http://127.0.0.1:4000/health. For a fresh checkout run pnpm install --frozen-lockfile, pnpm run build, set DATABASE_URL to a dedicated development database in the process environment, then pnpm migrate, pnpm seed (empty demo database only), pnpm dev:api and pnpm dev:web in separate terminals. Use Node 22.13+ compatible with pnpm 11. Never seed customer databases. Next repair the deterministic briefing contract and gate calendar execution, then implement specs/01-desktop.md and specs/02-workspace.md. Later work follows the product sheet.

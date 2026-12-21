@@ -1,0 +1,14 @@
+# Future updates
+
+Current requirements remain in COMPLETE_PRODUCT_SHEET.md. This log records dependencies, risks and optional improvements.
+
+|Priority|Item and reason for deferral|Dependency and proposed approach|
+|---|---|---|
+|P0|Tenant boundaries missing. Blocks shared deployment.|Phase 7 or before any shared environment. Add membership, scoped keys and access tests across jobs, API and connectors.|
+|P0|Two approval systems can diverge. Prevent unauthorized automatic execution.|Phase 3 policy work. Recheck role, account, approved payload and policy at execution. Add replay tests.|
+|P1|Some portfolio reads cap accounts and make per-account queries. Large datasets could mislead.|Phase 4. Compare SQL aggregates to paginated fixtures and index latest signals.|
+|P1|Provider token rotation, revocation and mailbox scopes need live test accounts.|Phase 6. Use labeled local adapters, then limited consent and expiry tests.|
+|P1|Missing outcome feedback and durable retries.|Phase 3 and 6 workflow IDs. Store attempts, measured outcomes, deduplication keys and compensation events.|
+|P2|Large initial web bundle and dense legacy tables.|After workspace changes. Split routes, profile rendering and check keyboard access with 100k accounts.|
+|P2|Connector monitoring and trace export lack operational evidence.|After scheduler verification. Add bounded probes and redacted metrics.|
+|P3|Expansion signals, Slack, Stripe and warehouse adapters are historical opportunities.|After core retention workflow. Define least-privilege manifests and evaluate demand.|

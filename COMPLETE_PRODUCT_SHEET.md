@@ -1,0 +1,40 @@
+# Verakis product and delivery register
+
+Verakis helps a Customer Success manager find likely churn, identify causes and revenue exposure, prepare an intervention, authorize execution and measure recovery. Verakion coordinates Intelligence → Diagnosis → Strategy → Execution. Customers retain control over consequential actions. Source of truth is the supplied recovery brief with its Liquid Glass addendum. Status is scoped to each row. PARTIAL includes recovered code awaiting verification. BLOCKED requires a dependency.
+
+|Phase and capability|Status|Contract and remaining scope|
+|---|---|---|
+|0 Recovery|IMPLEMENTED|Audit, baseline build, isolated DB, tests, sign-in, visual inspection, feature specs and decision record.|
+|1 API and persistence|PARTIAL|Fastify REST /api/v1, Swagger, PostgreSQL repositories, typed validation, migrations, event bus, graceful shutdown and scheduler. Verify full authorization and failure paths.|
+|1 Desktop|NOT IMPLEMENTED|Secure Electron launch into Verakion, login when necessary, local preferences, reliable close, resize, navigation, light-only materials, keyboard and reduced motion.|
+|1 Sign-in|IMPLEMENTED|Password login verified using the isolated fixture.|
+|2 Chat|PARTIAL|New, list, archive, search, reload threads, context summaries, structured streaming, account references, live tool steps, past trace, errors and retries. Ask about risk, reasons, exposure, next actions, recent communications and pending approvals.|
+|2 Voice|NOT IMPLEMENTED|Permission, editable interim and final transcript, stop, errors and unsupported states via replaceable speech adapter.|
+|2 Verakion operations|PARTIAL|Approvals, rejection and edits, tasks, playbook initiation, workflows, inspect/manage memory and tool execution.|
+|3 Agent directory and crews|PARTIAL|Ten crews and fifteen agents in specs/03-crews.md. Directory, detail, capabilities, tools, status, history and observability must reflect actual runs.|
+|3 Coordination|PARTIAL|Delegation, persistent shared context, memory, goals, A2A, events, trace, retries, approval and failure handling.|
+|3 MCP and goal engine|NOT IMPLEMENTED|Discoverable permissioned tool registry, goals and workflow plugins.|
+|3 AI providers|PARTIAL|Deterministic development provider, live provider selection, streaming, structured results, calls, agent execution, embeddings and speech. Server keys only.|
+|4 Accounts|PARTIAL|ID, name, MRR, renewal date, industry, plan, health score, CS owner, champion, decision maker, last activity. Search, sort, filter, segment. Detail combines revenue, contacts, stakeholders, usage, engagement, support, communications, meetings, diagnosis, next actions, playbooks, tasks, workflows, timeline and audit.|
+|4 Risk engine|IMPLEMENTED|Weighted product, support and relationship contributions, missing-signal normalization, category boundaries and counterfactuals. Tested in packages/scoring.|
+|4 Health and revenue|PARTIAL|Configurable health distinct from risk. Include usage, engagement, support, sentiment, renewal, billing, stakeholders and history. Explain missing inputs. Sum actual MRR, annualize recurring MRR by 12, separate exposure from measured recovery.|
+|4 Segments|PARTIAL|Dynamic criteria, custom filters, saved definitions, distribution of revenue and risk.|
+|5 Dashboard|PARTIAL|Executive summary, health distribution, ranked risks, ARR at risk, renewals, recovery, agent and workflow activity.|
+|5 Reports|PARTIAL|Executive, churn, risk, revenue, health, agent performance, workflow effectiveness, drift and measured recovery outcomes.|
+|5 Operations|PARTIAL|Approval inbox, tasks, reminders, activity timelines and ownership. No synthetic activity.|
+|6 Integrations|PARTIAL|Google consent/callback, encrypted tokens, refresh, reconnect, disconnect/revoke, scope management. CSV and extensible CRM, usage and support adapters.|
+|6 Live Google and model validation|BLOCKED|Authorized test accounts and provider configuration required for live verification. Local adapters must identify themselves.|
+|6 Gmail|PARTIAL|Thread retrieval, search, account matching, summaries, personalized drafting, recipient validation, scheduling, conditional sequences, reminders, delivery, reply cancellation and retries. Draft only, explicit approval or authorized automatic.|
+|6 Calendar|PARTIAL|Discover calendars, read events, availability, conflicts, invitations, time zones, create, move, cancel, reminders, account history, briefing and post-meeting tasks.|
+|6 Integrated recovery|NOT IMPLEMENTED|Detect decline or unanswered thread, diagnose, draft, authorize outreach, propose slots, confirm, authorize booking, update timeline, brief and schedule follow-up. Deduplicate, suppress, cancel, retry within limits and audit each step.|
+|7 Audit|PARTIAL|Agent actions, executions, approvals, workflow, integration and security events with tamper protection.|
+|7 Settings|PARTIAL|Organization, roles, users, permissions, provider, autonomy, integrations and application preferences.|
+|7 Security|PARTIAL|Authentication, server RBAC, token protection, input validation, safe tools and secrets. Verify authorization at execution time and bounded failure recovery.|
+|7 Tenant isolation|NOT IMPLEMENTED|Scope every resource, job, integration, memory and audit read/write by organization.|
+|8 Delivery|NOT IMPLEMENTED|End-to-end, load, accessibility and security checks, production packaging, launch guide and final requirement audit.|
+
+## Roles, architecture and journeys
+
+The existing rank order is readonly, cs_manager, cs_leadership or revops, then admin. Viewers inspect scoped evidence. Managers review accounts, draft, propose, approve within policy and track tasks. Leadership and RevOps review portfolio results and policy effectiveness. Admins configure users, connectors and guardrails. Rank alone never authorizes external communication.
+
+React presents server results. Fastify authenticates requests and invokes domain services through the existing container and plugin contracts. PostgreSQL records users, accounts, signals, scores, narratives, counterfactuals, outreach, tasks, proposals, approvals, executions, outcomes, audit logs, integrations, meetings, threads, messages, plans, memory and traces. Add organizations, contact and message links, saved segments, workflows, goals, jobs and idempotency keys. Keep provider credentials outside the renderer. A user can move from a ranked risk to account evidence, challenge a recommendation, approve or reject a specific action, inspect execution history and compare the observed outcome with the original score.

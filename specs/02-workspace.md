@@ -1,0 +1,13 @@
+# Verakion workspace
+
+**Objective** A manager needs evidence before choosing an action.
+
+**Requirements and journey** Start a thread, ask about exposure, inspect tool output, revisit history and search, archive, open briefing, inspect activity, approvals, tasks, workflows and memory. Dictate, edit and send with explicit permission.
+
+**Architecture, data and APIs** Reuse chat_threads, chat_messages, execution_trace_steps, agent_plans, tasks and agent_memory. Authenticated POST stream, structured events, deterministic read-only development adapter and configurable live provider. Abstract speech input.
+
+**Security and permissions** No JWT or prompt in URLs. Require thread ownership, policy gates and editable transcripts. Never claim delivery on tool failure.
+
+**Acceptance and tests** Compare exposure with SQL, reopen thread after restart, test cancellation, provider error, empty data, foreign thread, microphone denial and unsupported speech.
+
+**Status** PARTIAL at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.
