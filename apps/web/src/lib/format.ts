@@ -22,12 +22,15 @@ export function riskColor(category: RiskCategory): string {
 
 /** Compact USD: $950, $12.5K, $1.2M, $3.4B. */
 export function formatCurrency(value: number): string {
-  const sign = value < 0 ? "-" : "";
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000_000) return `${sign}$${trimZero((abs / 1_000_000_000).toFixed(1))}B`;
-  if (abs >= 1_000_000) return `${sign}$${trimZero((abs / 1_000_000).toFixed(1))}M`;
-  if (abs >= 1_000) return `${sign}$${trimZero((abs / 1_000).toFixed(1))}K`;
-  return `${sign}$${Math.round(abs)}`;
+  if (!Number.isFinite(value)) return "—";
+  return (value < 0 ? "-$" : "$") + formatNumber(Math.abs(value));
+}
+
+export function formatNumber(value?: number | null): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return value.toLocaleString("en-US", {
+    notation: "compact", maximumFractionDigits: Math.abs(value) >= 1e6 ? 2 : 1,
+  });
 }
 
 function trimZero(s: string): string {
@@ -43,7 +46,7 @@ export function formatCurrencyFull(value: number): string {
 /** ISO-style date "2026-06-11" from any parsable date input. Returns em dash for empty input. */
 export function formatDate(input: string | number | Date | null | undefined): string {
   if (input === null || input === undefined || input === "") return "—";
-  const d = new Date(input);
+  const d = new Date(typeof input === "string" && /^\d{4}-\d\d-\d\d$/.test(input) ? input + "T00:00:00" : input);
   if (Number.isNaN(d.getTime())) return "—";
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -93,8 +96,8 @@ export function formatDuration(ms: number | null | undefined): string {
   if (ms < 1000) return `${Math.round(ms)}ms`;
   const sec = ms / 1000;
   if (sec < 60) return `${trimZero(sec.toFixed(1))}s`;
-  const min = Math.floor(sec / 60);
-  const rem = Math.round(sec % 60);
+  const min = Math.floor(Math.round(sec) / 60);
+  const rem = Math.round(sec) % 60;
   return `${min}m ${String(rem).padStart(2, "0")}s`;
 }
 
@@ -150,15 +153,11 @@ export function formatCount(
 /**
  * Format a 0-1 (or 0-100) ratio as a percentage.
  *
- * - Values >= 1 are treated as already on a 0-100 scale.
- * - Values < 0.1 keep 1 decimal (so "4.2%" doesn't collapse to "4%").
- * - Otherwise rounded to the nearest integer.
  */
 export function formatPercent(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
   const pct = value <= 1 ? value * 100 : value;
-  if (pct > 0 && pct < 10) return `${trimZero(pct.toFixed(1))}%`;
-  return `${Math.round(pct)}%`;
+  return Number.isFinite(pct) ? trimZero(pct.toFixed(1)) + "%" : "—";
 }
 
 /**

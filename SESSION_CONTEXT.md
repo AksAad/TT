@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Account navigation and desktop identity
+
+Checked the desktop at 960 × 640. Reopen with pnpm.cmd dev:desktop against localhost API. Baseline gaps tracked in ISSUE_REGISTER.md.
+
 ## Current milestone, desktop foundation and first chat flows
 
 On 2026-12-21 (workstation date), added apps/desktop/main.cjs and smoke.cjs, package scripts, Electron, Playwright Core and local Geist. Updated apps/web entry, CSS, theme, preferences, session client, Markdown, Layout, login, history, VerakionPage, pipeline and VerakisMark. Reused recovered routes and components. Superseded dark styles and removed the hardcoded login hint. A user must sign in at the start of each desktop session. The session token survives reload in sessionStorage and is cleared on logout. The first authenticated screen is Verakion. The desktop loads verakis://workspace/ with an independent API at http://127.0.0.1:4000. See apps/desktop/README.md.

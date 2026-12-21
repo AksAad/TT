@@ -1,5 +1,6 @@
+import { Summary } from "../components/Summary";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import type { ActionKind, ActionProposal, AuditEntry, GoogleStatus, OutreachDraft, ScheduledCall, Signal, TaskPriority, TaskStatus } from "../api/types";
@@ -34,6 +35,9 @@ function daysUntil(dateStr: string | null | undefined): number | null {
 }
 
 export function AccountDetailPage() {
+  const navigate = useNavigate();
+  const fromList = useLocation().state?.fromAccounts;
+  const back = <button className="btn ghost sm" style={{marginBottom:12}} onClick={() => fromList ? navigate(-1) : navigate("/accounts", {replace:true})}>← Back to accounts</button>;
   const { id = "" } = useParams<{ id: string }>();
   const { data, loading, error, refetch } = useQuery(() => api.getAccount(id), [id]);
   const calls = useQuery(() => api.getScheduledCalls(id), [id]);
@@ -46,7 +50,7 @@ export function AccountDetailPage() {
   const outreachRef = useRef<HTMLDivElement>(null);
 
   if (loading) return <Loading label="Loading account…" />;
-  if (error != null) return <ErrorPanel error={error} onRetry={refetch} />;
+  if (error != null) return <>{back}<ErrorPanel error={error} onRetry={refetch} /></>;
   if (!data) return <Empty label="Account not found." />;
 
   const { account, riskScore, signals, scoreHistory, narrative, counterfactual, outreach, tasks } = data;
@@ -80,6 +84,7 @@ export function AccountDetailPage() {
 
   return (
     <div>
+      {back}
       {recalc.error != null && <ErrorPanel error={recalc.error} onRetry={() => recalc.run().then((r) => r && refetch())} />}
       {generate.error != null && <ErrorPanel error={generate.error} />}
 
@@ -173,13 +178,13 @@ export function AccountDetailPage() {
 
           <div className="acct-next-action">
             <h3 className="acct-next-action-title">Next recommended action</h3>
-            <p className="acct-next-action-body">{nextActionText}</p>
+            <p className="acct-next-action-body"><Summary text={nextActionText} /></p>
             {counterfactual && riskScore && (
               <div className="muted" style={{ fontSize: 12 }}>
                 Risk{" "}
                 <span className="num">{Math.round(riskScore.score)}</span> →{" "}
                 <span className="num">{Math.round(counterfactual.projectedScore)}</span>
-                {" "}({counterfactual.expectedImpact})
+                {" "}(<Summary text={counterfactual.expectedImpact} />)
               </div>
             )}
           </div>
@@ -193,7 +198,7 @@ export function AccountDetailPage() {
             <h2 className="section-label">Why at risk</h2>
             {narrative ? (
               <>
-                <p className="ai-text ai-block" style={{ margin: "0 0 8px" }}>{narrative.text}</p>
+                <p className="ai-text ai-block" style={{ margin: "0 0 8px" }}><Summary text={narrative.text} /></p>
                 <p className="faint" style={{ fontSize: 11, margin: 0 }}>
                   {narrative.generatedBy} · {formatDateTime(narrative.createdAt)}
                 </p>

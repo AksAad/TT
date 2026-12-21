@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { BulkGenerateOutreachResult, BulkScheduleCallsResult } from "../api/types";
 import { ErrorPanel } from "../components/ErrorPanel";
@@ -13,10 +13,18 @@ const PAGE_SIZE = 25;
 
 export function AccountsPage() {
   const navigate = useNavigate();
-  const [search, setSearch] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("all");
-  const [page, setPage] = useState(1);
+  const prior = useLocation().state?.accounts;
+  const [search, setSearch] = useState<string>(prior?.search ?? "");
+  const [searchInput, setSearchInput] = useState<string>(prior?.searchInput ?? "");
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>(prior?.category ?? "all");
+  const [page, setPage] = useState<number>(prior?.page ?? 1);
+  const [sort, setSort] = useState<string>(prior?.sort ?? "risk");
+  const restore = useRef(prior?.top);
+  const open = (id: string) => {
+    const accounts = { search, searchInput, category, page, sort, top: document.getElementById("workspace")?.scrollTop };
+    window.history.replaceState({ ...window.history.state, usr: { accounts } }, "");
+    navigate("/accounts/" + id, { state: { fromAccounts: true } });
+  };
 
   const { data, loading, error, refetch } = useQuery(
     () =>
@@ -24,10 +32,16 @@ export function AccountsPage() {
         search: search || undefined,
         category: category === "all" ? undefined : category,
         page,
-        pageSize: PAGE_SIZE,
+        sort, pageSize: PAGE_SIZE,
       }),
-    [search, category, page],
+    [search, category, page, sort],
   );
+  useLayoutEffect(() => {
+    if (data && restore.current != null) {
+      document.getElementById("workspace")?.scrollTo(0, restore.current);
+      restore.current = null;
+    }
+  }, [data]);
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
@@ -116,6 +130,9 @@ export function AccountsPage() {
           />
           <button type="submit" className="btn">Search</button>
         </form>
+        <select className="input" aria-label="Sort accounts" style={{width:"auto"}} value={sort} onChange={e => { setSort(e.target.value); setPage(1); }}>
+          <option value="risk">Highest risk</option><option value="name">Name A–Z</option><option value="mrr">Highest MRR</option>
+        </select>
         <div className="tabs" role="tablist" aria-label="Risk category filter">
           {CATEGORIES.map((c) => (
             <button
@@ -159,9 +176,9 @@ export function AccountsPage() {
                   key={a.id}
                   className="clickable"
                   tabIndex={0}
-                  onClick={() => navigate(`/accounts/${a.id}`)}
+                  onClick={() => open(a.id)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") navigate(`/accounts/${a.id}`);
+                    if (e.key === "Enter") open(a.id);
                   }}
                 >
                   <td style={{ fontWeight: 600 }}>{a.name}</td>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { usePreferences } from "../auth/PreferencesContext";
 import { VerakisMark } from "./VerakisMark";
@@ -84,8 +84,20 @@ export function Layout() {
     <div className={`app-shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <aside className="sidebar material-nav">
         <div className="brand">
-          <VerakisMark />
+          {!sidebarCollapsed && <VerakisMark />}
           {!sidebarCollapsed && <span>Verakis</span>}
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={sidebarCollapsed ? "Expand sidebar (Ctrl+\\)" : "Collapse sidebar (Ctrl+\\)"}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="9" y1="4" x2="9" y2="20" />
+            </svg>
+          </button>
         </div>
         <nav className="nav" aria-label="Primary">
           {NAV_ITEMS.map((item) => (
@@ -106,18 +118,7 @@ export function Layout() {
       </aside>
       <header className="topbar">
         <div className="topbar-left">
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={sidebarCollapsed ? "Expand sidebar (Ctrl+\\)" : "Collapse sidebar (Ctrl+\\)"}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <line x1="9" y1="4" x2="9" y2="20" />
-            </svg>
-          </button>
+
           <span className="topbar-brand">Customer Success</span>
         </div>
         <div className="topbar-right">
@@ -136,7 +137,7 @@ export function Layout() {
           </button>
         </div>
       </header>
-      <main className="main" id="workspace">
+      <main key={useLocation().pathname} className="main" id="workspace">
         <Outlet />
       </main>
     </div>

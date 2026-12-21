@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatConfidence,
+  formatNumber, formatPercent, formatConfidence,
   formatCurrency,
   formatDate,
   formatDelta,
@@ -110,4 +110,11 @@ describe("humanizeCron", () => {
     expect(humanizeCron("*/15 * * * *")).toBe("Every 15 minutes");
     expect(humanizeCron(null)).toBe("Event-driven");
   });
+});
+
+
+it("formats measurements at display boundaries", () => {
+  expect([21.949123,21949,1250000,NaN].map(formatNumber)).toEqual(["21.9","21.9K","1.25M","—"]);
+  expect(formatPercent(.834728)).toBe("83.5%");
+  expect(formatDuration(119999)).toBe("2m 00s");
 });

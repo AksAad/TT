@@ -4,7 +4,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "../web/dist");
 const origin = "verakis://workspace";
-const types = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
+const types = { ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
 const trustedLinks = new Set([
   "calendar.google.com", "meet.google.com", "mail.google.com", "teams.microsoft.com",
 ]);
@@ -46,6 +46,7 @@ let window;
 function openWorkspace() {
   window = new BrowserWindow({
     width: 1380, height: 900, minWidth: 960, minHeight: 640, show: false,
+    icon: path.join(__dirname, "verakis.png"),
     title: "Verakis", backgroundColor: "#f5f8fc", autoHideMenuBar: true,
     webPreferences: {
       nodeIntegration: false, contextIsolation: true, sandbox: true,
@@ -74,6 +75,7 @@ function startupError(error) {
 }
 
 app.setName("Verakis");
+app.setAppUserModelId("io.verakis.desktop");
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {

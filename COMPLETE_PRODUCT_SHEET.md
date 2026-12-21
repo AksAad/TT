@@ -47,3 +47,9 @@ IMPLEMENTED for deterministic briefing behavior, scheduler opt-out and automatic
 IMPLEMENTED for authenticated POST event transport, no-key tool dispatch for risk, exposure, account summaries and explicit ISO-time scheduling, persisted messages and trace reopening. Live generative chat, long-term context and voice remain unverified or missing.
 
 IMPLEMENTED for gross exposure in chat, briefing, dashboard and reports. Amber and red each contribute full MRR. The 14-day series uses the last recorded score per UTC day at current MRR, omitting days without any prior scores. Historical contract values and recovery attribution remain NOT IMPLEMENTED.
+
+
+
+### Account navigation and desktop identity
+
+Account history preserves search, risk, page, order and vertical position. Direct visits return to Accounts. Shared motion respects reduced motion. Browser and desktop icons use the existing folded V.

@@ -8,6 +8,7 @@ export function registerAccountRoutes(app: FastifyInstance, c: Container): void 
   app.get("/api/v1/accounts", async (req) => {
     const q = z
       .object({
+        sort: z.enum(["risk","name","mrr"]).default("risk"),
         search: z.string().optional(),
         category: z.enum(["green", "amber", "red"]).optional(),
         page: z.coerce.number().min(1).default(1),
@@ -15,7 +16,7 @@ export function registerAccountRoutes(app: FastifyInstance, c: Container): void 
       })
       .parse(req.query);
 
-    const { items, total } = await c.repos.accounts.list({ search: q.search, page: 1, pageSize: 100000 });
+    const items = (await c.repos.accounts.all()).filter(a => !q.search || a.name.toLowerCase().includes(q.search.toLowerCase()));
     const latest = await c.repos.scores.allLatest();
     const byAccount = new Map(latest.map((s) => [s.accountId, s]));
     let joined = items.map((a) => {
@@ -28,18 +29,19 @@ export function registerAccountRoutes(app: FastifyInstance, c: Container): void 
       };
     });
     if (q.category) joined = joined.filter((a) => a.latestScore?.category === q.category);
-    joined.sort((a, b) => (b.latestScore?.score ?? -1) - (a.latestScore?.score ?? -1));
+    joined.sort((a, b) => q.sort === "name" ? a.name.localeCompare(b.name)
+      : q.sort === "mrr" ? b.mrr - a.mrr : (b.latestScore?.score ?? -1) - (a.latestScore?.score ?? -1));
     const start = (q.page - 1) * q.pageSize;
     return {
       items: joined.slice(start, start + q.pageSize),
-      total: q.category ? joined.length : total,
+      total: joined.length,
       page: q.page,
       pageSize: q.pageSize,
     };
   });
 
   app.get("/api/v1/accounts/:id", async (req) => {
-    const { id } = req.params as { id: string };
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     const account = await c.repos.accounts.get(id);
     if (!account) throw Errors.notFound("Account", id);
     const [riskScore, signals, previousValues, scoreHistory, narrative, counterfactual, outreach, tasks] =

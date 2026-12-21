@@ -208,3 +208,17 @@
     background: white; backdrop-filter: none; box-shadow: none;
   }
 }
+
+
+:root { --motion: 180ms cubic-bezier(.2,.7,.2,1); }
+.sidebar .brand .icon-btn { margin-left:auto; flex:none; }
+.sidebar-collapsed .brand .icon-btn { margin:auto; }
+.summary-copy { line-height:1.65; white-space:pre-line; }
+.summary-copy strong { color:var(--fg); font-weight:600; }
+@keyframes appear { from { opacity:0; transform:translateY(4px); } }
+@media (prefers-reduced-motion:no-preference) {
+  .app-shell, .verakion-page-with-sidebar { transition:grid-template-columns var(--motion); }
+  .main, .chat-msg, .modal, .popover, .verakion-tab-scroll, .loading { animation:appear var(--motion); }
+  .nav a, .card, .btn, .icon-btn { transition:background-color var(--motion), box-shadow var(--motion), color var(--motion), transform var(--motion); }
+  .btn:active, .icon-btn:active { transform:scale(.98); }
+}

@@ -113,7 +113,7 @@ function redirectToLogin(): void {
   }
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   options: { method?: string; body?: unknown; auth?: boolean } = {},
 ): Promise<T> {
@@ -194,7 +194,7 @@ export const api = {
   },
 
   // Accounts
-  getAccounts(params: { search?: string; category?: string; page?: number; pageSize?: number }): Promise<AccountListResponse> {
+  getAccounts(params: { search?: string; sort?: string; category?: string; page?: number; pageSize?: number }): Promise<AccountListResponse> {
     return request(`/api/v1/accounts${qs(params)}`);
   },
   getAccount(id: string): Promise<AccountDetailResponse> {

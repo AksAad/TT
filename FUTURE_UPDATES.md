@@ -27,3 +27,9 @@ P1 revenue history. The risk trend uses current MRR because no contract-value hi
 |P1|Session-only credentials require login after restart.|Before distribution evaluate OS-protected storage and session revocation. Never persist bearer tokens in plain local storage.|
 |P2|Current Electron build depends on a separately managed loopback API.|Phase 8. Add environment-bound service configuration, signed packaging, update testing and deployment checks.|
 |P2|Light surfaces verified primarily for chat. Long tables and forms require deeper review.|During each module phase test real data, keyboard access, reduced transparency and zoom.|
+
+
+
+### Account navigation and desktop identity
+
+| V01–02 | High | P1 | Return to Accounts | List state and display precision | History restore, full set filter, compact metrics and sidebar toggle verified. Counterfactual impact missed in initial screenshot and now uses Summary too. |
