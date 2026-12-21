@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Voice input and playback
+
+Windows .NET Framework helper compiled by desktop:build. Test with VERAKIS_DEMO_TEST=1 and node apps/desktop/voice.test.cjs. No raw audio persisted. Microphone use needs session permission.
+
 ## Verakion operations
 
 Migration 010 adds workspace_workflows and tasks.workflow_id. Verified a saved preference in chat, task edits and workflow progress in Electron. pnpm.cmd migrate first. Run apps/desktop/workflows.test.cjs with VERAKIS_DEMO_TEST=1 only on a fresh seeded local API.

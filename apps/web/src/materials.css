@@ -236,3 +236,10 @@
 .op-editor .wide { grid-column:1/-1; }
 :is(.operations,.op-row,.op-editor) :is(select,input,textarea) { min-width:0; max-width:100%; background:#fffd; color:#202938; font:inherit; border:1px solid #20293838; border-radius:8px; padding:7px 10px; }
 .op-editor .btn { min-height:36px; }
+
+.mic[aria-pressed=true] { background:#fee5e4; color:#a12020; }
+.verakion-main-col { container-type:inline-size; }
+@container (max-width:640px) {
+  .verakion-main-col > .tabs { flex-wrap:wrap; }
+  .verakion-main-col > .tabs button { padding:5px 7px; font-size:.75rem; }
+}

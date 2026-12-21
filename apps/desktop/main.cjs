@@ -43,16 +43,19 @@ async function registerWorkspace() {
 }
 
 let window;
+const bindVoice = require('./voice.cjs')(()=>window);
 function openWorkspace() {
   window = new BrowserWindow({
     width: 1380, height: 900, minWidth: 960, minHeight: 640, show: false,
     icon: path.join(__dirname, "verakis.png"),
     title: "Verakis", backgroundColor: "#f5f8fc", autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname,'preload.cjs'),
       nodeIntegration: false, contextIsolation: true, sandbox: true,
       webSecurity: true, webviewTag: false, spellcheck: false,
     },
   });
+  bindVoice(window);
   window.setMenu(null);
   window.webContents.on("will-navigate", (event, url) => {
     if (!url.startsWith(origin + "/")) event.preventDefault();

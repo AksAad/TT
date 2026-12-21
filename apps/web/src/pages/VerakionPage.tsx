@@ -1,3 +1,4 @@
+import { useVoice } from "../lib/voice";
 import { Operations } from "../components/Operations";
 /**
  * Verakion — chat-first Customer Success orchestrator.
@@ -151,6 +152,7 @@ function PlanCard({
 }
 
 interface ChatPanelProps {
+  active:boolean;
   landing: LandingSnapshot | null;
   firstName?: string;
   onPlanChange: () => void;
@@ -163,6 +165,7 @@ interface ChatPanelProps {
 }
 
 function ChatPanel({
+  active,
   landing,
   firstName,
   onPlanChange,
@@ -173,6 +176,7 @@ function ChatPanel({
 }: ChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState(prefilledInput ?? "");
+  const voice = useVoice(input,setInput,active,currentThreadId,newConversationKey);
   const [busy, setBusy] = useState(false);
   const [planBusy, setPlanBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -321,7 +325,8 @@ function ChatPanel({
   const send = useCallback(
     async (overrideText?: string) => {
       const text = (overrideText ?? input).trim();
-      if (!text || busy) return;
+      if (!text || busy || voice.playing==='mic') return;
+      voice.stop();
       stickToBottomRef.current = true;
       setBusy(true);
       setError(null);
@@ -446,7 +451,7 @@ function ChatPanel({
       });
       streamRef.current = stream;
     },
-    [busy, currentThreadId, hasPlanInFlight, input, onPlanChange, onThreadCreated],
+    [voice.playing, voice.stop, busy, currentThreadId, hasPlanInFlight, input, onPlanChange, onThreadCreated],
   );
 
   const onApprove = async (id: string) => {
@@ -588,6 +593,9 @@ function ChatPanel({
                       busy={planBusy === m.plan.id}
                     />
                   )}
+                  {m.role === "assistant" && m.content && <button type="button" className="btn ghost sm" aria-pressed={voice.playing===m.id} onClick={()=>voice.toggle(m.id,m.content)}>
+                    {voice.playing===m.id ? "Stop playback" : "Listen"}
+                  </button>}
                   {/* Re-openable execution trace for past assistant messages. */}
                   {m.role === "assistant" && isPersisted && <ExecutionLog messageId={m.id} />}
                   {isLastAssistant && !busy && runDurationMs !== null && (
@@ -687,14 +695,24 @@ function ChatPanel({
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
               disabled={busy}
+              readOnly={voice.playing==="mic"}
               rows={1}
               autoFocus
               aria-label="Message Verakion"
             />
+            <button type="button" className="icon-btn mic" disabled={busy} aria-pressed={voice.playing==="mic"}
+              aria-label={voice.playing==="mic" ? "Stop dictation" : "Start dictation"}
+              title={voice.playing==="mic" ? "Stop dictation" : window.desktopVoice ? "Dictate locally" : "Dictate using browser speech services"}
+              onClick={()=>{voice.toggle("mic");textareaRef.current?.focus();}}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                {voice.playing==="mic" ? <rect x="5" y="5" width="14" height="14" fill="currentColor" rx="2"/> :
+                  <><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></>}
+              </svg>
+            </button>
             <button
               className="verakion-input-send"
               type="submit"
-              disabled={busy || !input.trim()}
+              disabled={busy || voice.playing==="mic" || !input.trim()}
               aria-label="Send"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -703,6 +721,8 @@ function ChatPanel({
               </svg>
             </button>
           </form>
+          {voice.status && <div className="op-row" role="status"><small>{voice.status}</small>
+            <button type="button" className="btn ghost sm" onClick={voice.stop}>{voice.playing ? "Stop" : "Dismiss"}</button></div>}
           <div className="verakion-input-hint">
             <span>
               <kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> for new line
@@ -999,6 +1019,7 @@ export default function VerakionPage() {
         <div className="verakion-body">
           <div style={{display: tab === "chat" ? "contents" : "none"}}>
             <ChatPanel
+              active={tab==='chat'}
               landing={landing}
               firstName={user?.name.split(" ")[0]}
               onPlanChange={bump}

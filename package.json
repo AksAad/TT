@@ -7,14 +7,14 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "pnpm -r build",
+    "build": "node apps/desktop/build-voice.cjs && pnpm -r build",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "dev:api": "pnpm --filter @verakis/api dev",
     "dev:web": "pnpm --filter @verakis/web dev",
     "migrate": "pnpm --filter @verakis/api migrate",
     "seed": "pnpm --filter @verakis/api seed",
-    "desktop:build": "pnpm --filter @verakis/web run build",
+    "desktop:build": "node apps/desktop/build-voice.cjs && pnpm --filter @verakis/web run build",
     "desktop": "electron apps/desktop/main.cjs",
     "dev:desktop": "pnpm desktop:build && pnpm desktop",
     "test:desktop": "node apps/desktop/smoke.cjs"

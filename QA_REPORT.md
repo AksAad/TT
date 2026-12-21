@@ -13,3 +13,4 @@ Baseline f20e301 on Windows, Electron separate profile, built React, loopback AP
 
 | V01–02 | Restore name sorting and toggle navigation | Electron returned to sorted rows and toggled both ways, 16 web tests passed | Pass | No signed installer tested |
 | V04 | Persist tasks and recall memory | Electron created, edited and removed task, preserved date and draft, recalled and forgot preference. Three concurrent requests yielded one run. Completion, replay, partial cancellation and invalid date passed | Pass | Demo API |
+| V03 | Speech and safe denial | Windows synthesized WAV yielded interim and final words with a misrecognition. Electron denied microphone cleanly, injected transcript remained editable and native read-aloud started and stopped | Partial | No physical mic or non-Windows test |

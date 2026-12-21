@@ -25,3 +25,7 @@ Account history preserves search, risk, page, order and vertical position. Direc
 ### Verakion operations
 
 Tasks support search, filters, edits, dates, priority and status. Recovery and renewal create two internal follow-ups in one audited transaction. Progress uses task states. Cancellation preserves completed tasks. No external calls. Memory is scoped by login, excludes approvals, supports explicit local recall and adds recent context to configured orchestration. No live inference test.
+
+### Voice input and playback
+
+Dictate up to one minute, stop, edit, then send. Start Listen on any saved assistant reply. Stop or switch replies to interrupt. Windows Speech runs locally. Web uses available browser speech services which can process audio remotely.

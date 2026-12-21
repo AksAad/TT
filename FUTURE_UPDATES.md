@@ -37,3 +37,7 @@ P1 revenue history. The risk trend uses current MRR because no contract-value hi
 ### Verakion operations
 
 | V04 | High | P1 | Tasks, workflows, memory | Missing UI and orchestration, UTC shift in mapTask | Added Operations, transactional routes and local date conversion. Electron and API passed. Live model behavior remains unverified. |
+
+### Voice input and playback
+
+| V03 | High | P1 | Voice | Missing speech bridge | Added scoped IPC, native and browser adapters. Windows recognition can mishear phrases. Review before sending. |
