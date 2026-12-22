@@ -85,3 +85,7 @@ Use persistent, owner-scoped goals with request IDs, a fixed workflow catalogue 
 ### Workspace access
 
 One organization per PostgreSQL database and API deployment. A workspace-bound token, current membership and session version govern access. Role, password and enablement changes invalidate prior sessions. Admins can rename the workspace and manage members. Specialist calls are scoped to their registered tools.
+
+### MCP transport
+
+MCP exposes authorized tools through JSON-RPC. Persisted write request identities guard against replay. Optional external read tools use a server-side allowlist.

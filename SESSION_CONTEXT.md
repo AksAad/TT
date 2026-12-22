@@ -1,5 +1,9 @@
 # Verakis session context
 
+## MCP transport
+
+Register authenticated /api/v1/mcp and /api/v1/mcp/tools. See specs/03-mcp.md for protocol, external access and idempotency.
+
 ## Workspace access
 
 Apply migration 012. Read workspace_identity.id in the intended database and set WORKSPACE_ID in production. Sign in again after upgrading. Admins manage membership in Settings.

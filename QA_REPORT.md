@@ -36,3 +36,7 @@ Baseline f20e301 on Windows, Electron separate profile, built React, loopback AP
 ### Workspace access
 
 10 governance and agent-loop tests passed including stale, disabled, expired and foreign sessions. Inspected the Settings membership form at small desktop size.
+
+### MCP transport
+
+Nine MCP tests passed in isolation, including discovery and access controls. Live upstream connectivity remains unverified.

@@ -1,3 +1,4 @@
+import { registerMcpRoutes } from "./http/routes/mcp";
 import { registerGovernance } from "./http/routes/governance";
 /**
  * Verakis API entrypoint.
@@ -132,6 +133,7 @@ async function main(): Promise<void> {
 
   registerAuthRoutes(app, container);
   registerGovernance(app, container);
+  registerMcpRoutes(app, container);
   registerBriefingRoutes(app, container);
   registerAccountRoutes(app, container);
   registerOutreachRoutes(app, container);

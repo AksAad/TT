@@ -70,3 +70,7 @@ Verify the worker, all fifteen roles, access boundaries, scheduled work, package
 ### Workspace access
 
 Use independent signing keys and database roles for each deployment. Rotation invalidates existing sessions. Verify database permissions and encrypted backups on the deployment host.
+
+### MCP transport
+
+Keep VERAKIS_MCP_TOKEN server-side. Validate upstream tool names, read-only contracts and access before enabling the client.
