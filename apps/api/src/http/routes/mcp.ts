@@ -151,7 +151,7 @@ async function callTool(c:Container,userId:string,role:string,name:string,raw:Re
       return result(JSON.stringify({status:"pending",planId:pending.id}));
     }
     const current=await c.repos.users.get(userId);
-    if(!current || !canWrite(current.role)) throw Error("Role changed");
+    if(!current?.enabled || !canWrite(current.role)) throw Error("Role changed");
     state="executing";
     const output=await tool.execute(ctx,plan.arguments);
     state=output.provider==="teams_deeplink" ? "link_prepared" : "completed";
@@ -176,7 +176,7 @@ export function registerMcpRoutes(app:FastifyInstance,c:Container):void {
   async function actor(req:FastifyRequest) {
     if(req.headers.origin && !origins.has(req.headers.origin)) throw Errors.forbidden("access MCP from this origin");
     const user=req.user && await c.repos.users.get(req.user.id);
-    if(!user || !(canWrite(user.role) || user.role==="readonly")) throw Errors.unauthorized();
+    if(!user?.enabled || !(canWrite(user.role) || user.role==="readonly")) throw Errors.unauthorized();
     return user;
   }
   app.get(endpoint+"/tools",async req=>catalogue((await actor(req)).role));

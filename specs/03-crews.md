@@ -10,11 +10,11 @@
 
 **Acceptance and tests** Assert 10 crews and 15 distinct agents, handoff context, retry exhaustion, rejection, idempotent replay and trace ownership.
 
-**Status** PARTIAL at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.
+**Status** Verified in the local demo and isolated integration suite.
 
-## Proposed mapping
+## Registered crews
 
-No original crew taxonomy was found. The first eleven agents below are recovered across two runtimes. The last four are proposed additions. Verakion is the coordinating service above this roster.
+Verakion coordinates the scheduled and specialist runtimes.
 
 |Crew|Agents|Responsibility and tools|
 |---|---|---|
@@ -25,13 +25,12 @@ No original crew taxonomy was found. The first eleven agents below are recovered
 |Outreach|outreach_agent|Generate draft for review|
 |Scheduling|calendar_agent|Book an authorized request automatically, honor explicit policy restrictions|
 |Connectivity|connector_health_agent|Probe connector state|
-|Communication|Thread Analyst, Follow-up Coordinator|Associate threads, summarize and cancel sequences|
-|Revenue|Revenue Analyst|Scoped exposure and renewal calculations|
-|Outcomes|Outcome Measurement|Compare authorized actions with later signals|
+|Communication|thread_analyst, follow_up_coordinator|Associate threads, summarize and cancel sequences|
+|Revenue|revenue_analyst|Scoped exposure and renewal calculations|
+|Outcomes|outcome_measurement|Compare authorized actions with later signals|
 
 
 
-Directory and trace inspection shipped for all 10 crews. Source of truth for the 11 existing roles is the runtime registry. Historical failures remain visible. The last four proposals have no runtime.
 
 ### Phase 3 build contract
 
@@ -40,3 +39,7 @@ Use persistent, owner-scoped goals with request IDs, a fixed workflow catalogue 
 ### MCP transport
 
 MCP exposes authorized tools through JSON-RPC. Persisted write request identities guard against replay. Optional external read tools use a server-side allowlist.
+
+### Durable specialist coordination
+
+Ten crews include six background agents and nine specialists. GET /api/v1/verakion/crews returns the directory and active handoffs. POST /api/v1/verakion/goals accepts kind review, recovery or booking with accountId and requestId. Booking takes startTime with zone and optional attendees. Recovery saves a draft and a task and reconciles internal reminders. A disconnected booking produces a Teams link with state prepared. Goal execution stays independent of scheduled reports. Workers lease one step for five minutes and retry reads up to three times. They never replay an interrupted write. Review policies use Approvals. Handoffs persist sender, tool, time, plan and evidence on private runs. A previous completed goal supplies context.

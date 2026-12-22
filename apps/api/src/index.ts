@@ -1,3 +1,6 @@
+import { registerGoals } from "./http/routes/goals";
+import { registerCommunicationRoutes } from "./http/routes/communication";
+import { registerIntelligenceRoutes } from "./http/routes/intelligence";
 import { registerMcpRoutes } from "./http/routes/mcp";
 import { registerGovernance } from "./http/routes/governance";
 /**
@@ -134,6 +137,9 @@ async function main(): Promise<void> {
   registerAuthRoutes(app, container);
   registerGovernance(app, container);
   registerMcpRoutes(app, container);
+  registerCommunicationRoutes(app, container);
+  registerIntelligenceRoutes(app, container);
+  registerGoals(app, container);
   registerBriefingRoutes(app, container);
   registerAccountRoutes(app, container);
   registerOutreachRoutes(app, container);

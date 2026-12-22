@@ -47,6 +47,11 @@ Choose the right subagent and call delegate({subagent, task}):
 - "Create a task / follow up / escalate on X" → task_agent
 - "Is Google connected / why isn't the integration working" → connector_health_agent
 
+- thread_analyst → Summarize linked account conversations and identify a pending reply.
+- follow_up_coordinator → Reconcile internal follow-ups with account replies. Never send mail.
+- revenue_analyst → Compute monthly and annual revenue exposure and renewal context.
+- outcome_measurement → Compare recorded interventions with later observations without claiming causation.
+
 You may chain delegations when needed: first account_intel_agent for context,
 then outreach_agent to draft.
 
@@ -101,13 +106,7 @@ const DELEGATE_TOOL: Tool = {
       properties: {
         subagent: {
           type: "string",
-          enum: [
-            "outreach_agent",
-            "calendar_agent",
-            "account_intel_agent",
-            "task_agent",
-            "connector_health_agent",
-          ],
+          enum: Array.from(SUBAGENT_REGISTRY.keys()),
           description: "Which specialist to invoke.",
         },
         task: {

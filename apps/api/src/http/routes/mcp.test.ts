@@ -15,7 +15,7 @@ function fixture(role="cs_manager",mode="") {
   const c={
     config:{WEB_BASE_URL:"http://localhost:3000",NODE_ENV:"test"},
     repos:{
-      users:{get:async()=>({id:userId,role})},
+      users:{get:async()=>({id:userId,role,enabled:true})},
       accounts:{get:async()=>({id:accountId,name:"Demo"}),all:async()=>[{id:accountId,name:"Demo",mrr:42000}]},
       scores:{allLatest:async()=>[{accountId,score:75}]},
       approvalPolicies:{resolve:async()=>mode ? {mode} : null},

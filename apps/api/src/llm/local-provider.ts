@@ -30,6 +30,7 @@ export const localProvider: LlmProvider = {
     }
     if (/^(?:what do you remember|show (?:my )?memory)[?.]?$/i.test(text))
       return answer(messages[0].content || "You have no saved memories.");
+    if (/^start (recovery|review) for .{1,150}$/i.test(text)) return answer(messages[0].content || "Check Goals for progress.");
     const task = /^create (?:a )?task for ([^:]{1,150}):\s*(.{1,250}?)(?: due (\d{4}-\d\d-\d\d))?$/i.exec(text);
     if (task) return call("create_task", {accountName:task[1],title:task[2],...(task[3] ? {dueDate:task[3]} : {})});
     const draft = /^draft outreach for (.{1,150})$/i.exec(text);

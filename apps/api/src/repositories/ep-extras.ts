@@ -137,7 +137,7 @@ export class ScheduledCallRepository {
 
   async listForAccount(accountId: string): Promise<ScheduledCall[]> {
     const r = await this.pool.query(
-      "SELECT * FROM scheduled_calls WHERE account_id = $1 ORDER BY start_time DESC",
+      "SELECT * FROM scheduled_calls WHERE account_id = $1 AND canceled_at IS NULL ORDER BY start_time DESC",
       [accountId]
     );
     return r.rows.map(mapCall);
@@ -151,7 +151,7 @@ export class ScheduledCallRepository {
   async listUpcomingForUser(userId: string, fromIso: string, limit = 5): Promise<ScheduledCall[]> {
     const r = await this.pool.query(
       `SELECT * FROM scheduled_calls
-        WHERE created_by = $1 AND start_time >= $2 AND external_event_id IS NOT NULL
+        WHERE created_by = $1 AND canceled_at IS NULL AND start_time >= $2 AND external_event_id IS NOT NULL
         ORDER BY start_time ASC
         LIMIT $3`,
       [userId, fromIso, limit],
@@ -163,7 +163,7 @@ export class ScheduledCallRepository {
   async latestEndForUser(userId: string, fromIso: string): Promise<Date | null> {
     const r = await this.pool.query(
       `SELECT max(end_time) AS end_time FROM scheduled_calls
-       WHERE created_by = $1 AND end_time >= $2`,
+       WHERE created_by = $1 AND canceled_at IS NULL AND end_time >= $2`,
       [userId, fromIso]
     );
     const v = r.rows[0]?.end_time;

@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Durable specialist coordination
+
+Phase 3 now uses the intelligence and communication services. Apply migrations 013–015 and 018. Type “Start review for Acme Robotics” in chat. Use VERAKIS_DEMO_TEST=1 with node apps/api/demo-journey.cjs against a loopback test cluster for repeatable execution coverage.
+
 ## MCP transport
 
 Register authenticated /api/v1/mcp and /api/v1/mcp/tools. See specs/03-mcp.md for protocol, external access and idempotency.

@@ -1,3 +1,4 @@
+import { healthMap } from "../../services/intelligence";
 import { Errors } from "@verakis/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -19,7 +20,7 @@ const segment = z.object({
 
 export function registerInsights(app:FastifyInstance,c:Container) {
   app.get(base+"/portfolio",async req=>{
-    const [accounts,saved] = await Promise.all([
+    const [accounts,saved,health] = await Promise.all([
       c.pool.query(`SELECT a.id,a.name,a.industry,a.plan_tier AS plan,a.mrr::float8 AS mrr,
         a.renewal_date::text AS renewal,u.name AS owner,s.score,s.primary_risk_factor AS factor,
         sig.sessions[1] AS sessions,sig.sessions[2] AS previous
@@ -30,8 +31,9 @@ export function registerInsights(app:FastifyInstance,c:Container) {
           AND type='sessions_30d' ORDER BY observed_at DESC,ingested_at DESC LIMIT 2) AS sessions) sig ON true
         ORDER BY s.score DESC NULLS LAST,a.name`),
       c.pool.query("SELECT id,name,filters FROM saved_segments WHERE user_id=$1 ORDER BY name",[req.user!.id]),
+      healthMap(c),
     ]);
-    return {accounts:accounts.rows, saved:saved.rows};
+    return {accounts:accounts.rows.map(a=>({...a,health:health.get(a.id)?.score ?? null})), saved:saved.rows};
   });
   app.post(base+"/segments",async req=>{
     const {name,filters,id}=segment.extend({id:z.string().uuid().optional()}).parse(req.body);
@@ -97,7 +99,7 @@ export function registerInsights(app:FastifyInstance,c:Container) {
       : /mrr|revenue|exposure|\$/i.test(subject)
       ? "MRR is monthly recurring revenue. Exposure adds the full MRR of accounts with risk scores of 40 or higher. It is not an expected loss."
       : /risk|health|churn/i.test(subject)
-      ? "Higher risk means more concern. Scores below 40 are healthy, 40–70 are at risk and above 70 are critical. Health is 100 minus risk."
+      ? "Higher risk means more concern. Scores below 40 are healthy, 40–70 are at risk and above 70 are critical. Health uses separately weighted signals."
       : "Local rules can explain risk, MRR and sessions. For this selection, the available source is "+q.source+": "+q.context.slice(0,280);
     return {answer:(evidence+" "+answer).trim(),mode:"Local rules"};
   });

@@ -74,3 +74,7 @@ Use independent signing keys and database roles for each deployment. Rotation in
 ### MCP transport
 
 Keep VERAKIS_MCP_TOKEN server-side. Validate upstream tool names, read-only contracts and access before enabling the client.
+
+### Durable specialist coordination
+
+Reconcile failed or uncertain dispatches against Google before a new request. Live Google and upstream MCP accounts remain untested. Recovery goals compare historical workflow outcomes and never send an unsolicited email.

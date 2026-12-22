@@ -65,8 +65,8 @@ export function buildAuthUrl(c: GoogleClientConfig, state: string): string {
   return u.toString();
 }
 
-// Only availability lookups are replayable. Never blindly retry a write after a timeout.
-async function googleRequest(url: string | URL, init: RequestInit, read=false): Promise<Response> {
+// Only reads and availability lookups are replayable. Never blindly retry a write after a timeout.
+export async function googleRequest(url: string | URL, init: RequestInit, read=false): Promise<Response> {
   for (let attempt=0; ; attempt++) {
     const result = await fetch(url,{...init,signal:AbortSignal.timeout(12000)});
     if (!read || attempt || ![429,502,503,504].includes(result.status)) return result;

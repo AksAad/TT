@@ -1,3 +1,4 @@
+import { enqueueGoal } from "../../agents/goals";
 /**
  * Verakion v2 — SSE streaming chat endpoint.
  *
@@ -54,7 +55,8 @@ export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container)
     const userId = req.user!.id;
     const llm = buildLlmProvider(c.config);
     const recall = /^(?:what do you remember|show (?:my )?memory)[?.]?$/i.test(q.content.trim());
-    const local = recall || !llm.available();
+    const goal=/^start (recovery|review) for (.{1,150})$/i.exec(q.content.trim());
+    const local = !!goal || recall || !llm.available();
     const model = local ? localProvider.name : c.config.VERAKION_ORCHESTRATOR_MODEL;
 
     // Resolve or create the chat thread.
@@ -142,8 +144,17 @@ export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container)
     const startTimes = new Map<string, number>();
 
     try {
-      const memory = recall ? (await c.repos.agentMemory.list(userId))
+      let memory = recall ? (await c.repos.agentMemory.list(userId))
         .filter(m => m.kind !== "approval").map(m => m.kind + " · " + m.key + " = " + JSON.stringify(m.value)).join("\n\n") : "";
+      if(goal) {
+        const matches=(await c.repos.accounts.all()).filter(a=>a.name.toLowerCase()===goal[2].trim().toLowerCase());
+        if(matches.length!==1) memory="Choose one matching account in Goals.";
+        else {
+          const started=await enqueueGoal(c,userId,{accountId:matches[0].id,requestId:userMsg.id,
+            kind:goal[1].toLowerCase()==="review"?"review":"recovery"},thread.id);
+          memory="Queued "+goal[1].toLowerCase()+" for "+matches[0].name+". See Goals for steps and results ("+started.id.slice(0,8)+").";
+        }
+      }
       const events = local ? runAgentLoop({
         client: localProvider, ctx, model, systemPrompt: memory, initialUser: q.content,
         maxIterations: 2, tools: [], plans: c.repos.agentPlans,

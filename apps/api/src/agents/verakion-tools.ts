@@ -559,7 +559,39 @@ const probeConnectorHealth: VerakionTool = {
 // ---------------------------------------------------------------------------
 // Registry
 // ---------------------------------------------------------------------------
+import { analyzeThread, coordinateFollowUp } from "../services/communication";
+import { analyzeRevenue, measureOutcome } from "../services/intelligence";
+
+type Analysis = (c:Container,userId:string,accountId:string)=>Promise<Record<string,unknown>>;
+
+function specialistTool(name:string,description:string,service:Analysis,write=false):VerakionTool {
+  return {
+    name,description,requiresApproval:false,
+    inputSchema:{type:"object",properties:{accountId:{type:"string",format:"uuid"}},required:["accountId"],additionalProperties:false},
+    async plan(ctx,args) {
+      const {accountId}=z.object({accountId:z.string().uuid()}).strict().parse(args);
+      const account=await ctx.c.repos.accounts.get(accountId);
+      if(!account) throw new Error("Account unavailable.");
+      const result=write ? null : await service(ctx.c,ctx.userId,accountId);
+      return {preview:result ? String(result.summary ?? JSON.stringify(result)) : "Reconcile follow-ups for "+account.name,
+        rationale:description,confidence:0,arguments:{accountId},supporting:[account.name]};
+    },
+    async execute(ctx,args) {
+      const {accountId}=z.object({accountId:z.string().uuid()}).strict().parse(args);
+      if(write) {
+        const actor=await ctx.c.repos.users.get(ctx.userId);
+        if(!actor?.enabled || actor.role==="readonly") throw new Error("Manager access required.");
+      }
+      return service(ctx.c,ctx.userId,accountId);
+    }
+  };
+}
+
 const ALL: VerakionTool[] = [
+  specialistTool("analyze_thread","Summarize linked account conversations and identify a pending reply.",analyzeThread),
+  specialistTool("coordinate_follow_up","Reconcile internal follow-ups with account replies. Never send mail.",coordinateFollowUp,true),
+  specialistTool("analyze_revenue","Compute monthly and annual revenue exposure and renewal context.",analyzeRevenue),
+  specialistTool("measure_outcome","Compare recorded interventions with later observations without claiming causation.",measureOutcome),
   listAtRiskAccounts,
   summarizeAccount,
   generateOutreach,
@@ -585,6 +617,7 @@ export function readOnlyTools(): Set<string> {
     "summarize_account",
     "query_audit",
     "probe_connector_health",
+    "analyze_thread", "analyze_revenue", "measure_outcome",
   ]);
 }
 

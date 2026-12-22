@@ -9,6 +9,97 @@ const {runOrchestrator} = require("./dist/agents/orchestrator");
 const Fastify = require("fastify");
 const {registerInsights} = require("./dist/http/routes/insights");
 
+async function exerciseGoals(c,userId,accountId,viewer) {
+  const {crews,enqueueGoal,cancelGoal,runGoalStep}=require("./dist/agents/goals");
+  const {SUBAGENT_REGISTRY}=require("./dist/agents/subagents");
+  const {TOOL_REGISTRY}=require("./dist/agents/verakion-tools");
+  const registered=[...c.agents.map(a=>a.manifest.id),...SUBAGENT_REGISTRY.keys()];
+  assert.equal(crews.length,10);
+  assert.equal(new Set(registered).size,15);
+  assert.deepEqual(crews.flatMap(r=>r[2]).sort(),registered.sort());
+  const rpc=Fastify();
+  let caller=userId;
+  rpc.addHook("preHandler",async req=>{req.user={id:caller}});
+  require("./dist/http/routes/mcp").registerMcpRoutes(rpc,c);
+  const call=async(name,args)=>(await rpc.inject({method:"POST",url:"/api/v1/mcp",
+    payload:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}}})).json().result;
+  const taskArgs={accountId,title:"MCP replay fixture",requestId:randomUUID()};
+  const saved=await call("create_task",taskArgs);
+  assert.equal(saved.isError,false);
+  assert.deepEqual(await call("create_task",taskArgs),saved);
+  assert.equal((await call("create_task",{...taskArgs,title:"Other"})).isError,true);
+  assert.equal((await c.repos.tasks.list({accountId})).filter(t=>t.title===taskArgs.title).length,1);
+  caller=viewer;
+  assert.equal((await call("create_task",taskArgs)).isError,true);
+  assert.equal((await call("analyze_revenue",{accountId})).isError,false);
+  await rpc.close();
+  console.log("MCP manager task, replay, changed input and viewer isolation passed");
+  const state=async id=>(await c.pool.query("SELECT * FROM workspace_goals WHERE id=$1",[id])).rows[0];
+  const input={kind:"recovery",accountId,requestId:randomUUID()};
+  const launch=(args={})=>enqueueGoal(c,userId,{...input,requestId:randomUUID(),...args});
+  const [first,replay]=await Promise.all([launch(input),launch(input)]);
+  assert.equal(first.id,replay.id);
+  await assert.rejects(launch({...input,kind:"review"}));
+  await assert.rejects(enqueueGoal(c,viewer,input));
+  await assert.rejects(cancelGoal(c,viewer,first.id));
+  async function drain(steps=10) {
+    for(let i=0;i<steps;i++) await Promise.all([runGoalStep(c),runGoalStep(c)]);
+  }
+  await drain();
+  const recovery=await state(first.id);
+  assert.equal(recovery.status,"completed",recovery.error);
+  assert.equal(recovery.handoffs.length,7);
+  assert.equal(recovery.handoffs[4].from,"outreach_agent");
+  const task=await c.repos.agentPlans.get(recovery.handoffs[4].planId);
+  assert.ok(task.arguments.description.includes("Diagnosis"));
+  assert.equal((await c.repos.agentExecutions.listForPlan(task.id)).length,1);
+  const aborted=await launch();
+  await cancelGoal(c,userId,aborted.id);
+  assert.equal((await state(aborted.id)).status,"canceled");
+
+  const summarize=TOOL_REGISTRY.get("summarize_account");
+  const original=summarize.plan;
+  let calls=0;
+  summarize.plan=async()=>{calls++;throw new Error("synthetic outage")};
+  const broken=await launch({kind:"review"});
+  try {
+    for(let i=0;i<4;i++) {
+      await c.pool.query("UPDATE workspace_goals SET ready_at=now() WHERE id=$1",[broken.id]);
+      await runGoalStep(c);
+    }
+    assert.equal(calls,3);
+    assert.equal((await state(broken.id)).status,"failed");
+  } finally {summarize.plan=original}
+  const expired=await launch();
+  await drain(3);
+  assert.equal((await state(expired.id)).handoffs.length,3);
+  await c.pool.query("UPDATE workspace_goals SET status='running',lease=gen_random_uuid(),ready_at=now() WHERE id=$1",[expired.id]);
+  await runGoalStep(c);
+  assert.equal((await state(expired.id)).status,"failed");
+  const booking=()=>launch({kind:"booking",startTime:new Date(Date.now()+3*86400000).toISOString(),attendees:[]});
+  const booked=await booking();
+  await drain();
+  assert.equal((await state(booked.id)).status,"prepared");
+  await c.repos.approvalPolicies.insert({ownerUserId:userId,kind:"schedule.book_call",accountId,mode:"require_each",
+    budgetRemaining:null,expiresAt:null,reason:"QA"});
+  for(const decision of ["reject","approve","cancel"]) {
+    const goal=await booking();
+    await drain();
+    const waiting=await state(goal.id);
+    assert.equal(waiting.status,"waiting");
+    if(decision==="cancel") await cancelGoal(c,userId,goal.id);
+    else await c.verakion[decision+"Plan"](userId,waiting.plan_id,"QA");
+    await runGoalStep(c);
+    assert.equal((await state(goal.id)).status,{reject:"rejected",approve:"prepared",cancel:"canceled"}[decision]);
+    await assert.rejects(c.verakion.approvePlan(userId,waiting.plan_id));
+  }
+  for(const agent of c.agents) {
+    const run=await c.runner.run(agent,"manual",userId,{accountId});
+    assert.equal(run.status,"succeeded",agent.manifest.id+" "+run.error);
+  }
+  console.log("10 crews, 15 agents, handoffs, ownership, concurrency, retries, stale write, policy decisions and replay passed");
+}
+
 async function exercise(c) {
   const a = (await c.repos.accounts.all()).find(a=>a.name==="Helios Energy");
   const userId = (await c.repos.users.findByEmail("admin@verakis.io")).id;
@@ -80,6 +171,7 @@ async function exercise(c) {
   await c.repos.agentMemory.upsert(userId,"fact","demo","private");
   assert.equal((await c.repos.agentMemory.list(viewer.id)).length,0);
   console.log("Local task, exact due date, ambiguous account refusal, draft and isolated memory passed");
+  await exerciseGoals(c,userId,a.id,viewer.id);
   await app.close();
 }
 

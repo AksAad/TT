@@ -27,7 +27,8 @@ import { z } from "zod";
 import jwt from "jsonwebtoken";
 import { Errors } from "@verakis/core";
 import type { Container } from "../../container";
-import { buildAuthUrl, exchangeCodeForTokens } from "../../integrations/google";
+import { mailScope,calendarScope } from "../../integrations/communication-google";
+import { buildAuthUrl, exchangeCodeForTokens, googleRequest } from "../../integrations/google";
 
 interface OauthStatePayload {
   sub: string;
@@ -55,7 +56,7 @@ export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): v
         recovery: "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the API environment.",
       });
     }
-    const body = z.object({ returnTo: z.string().default("/") }).parse(req.body ?? {});
+    const body = z.object({ returnTo: z.string().regex(/^\/(?![\/\\])[a-zA-Z0-9_\/-]*$/).default("/"), communication:z.boolean().default(false) }).parse(req.body ?? {});
     const cid = randomBytes(8).toString("hex");
     // Signed state token: identifies the user + carries the SPA return path.
     // Short-lived so a stale OAuth tab can't grant tokens to the wrong user.
@@ -75,23 +76,23 @@ export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): v
       },
       "google oauth start",
     );
-    return {
-      url: buildAuthUrl(
+    const url = new URL(buildAuthUrl(
         {
           clientId: c.config.GOOGLE_CLIENT_ID,
           clientSecret: c.config.GOOGLE_CLIENT_SECRET,
           redirectUri: c.config.GOOGLE_REDIRECT_URI,
         },
         state,
-      ),
-    };
+      ));
+    if(body.communication) url.searchParams.set("scope",[url.searchParams.get("scope"),mailScope,calendarScope].join(" "));
+    return {url:url.href};
   });
 
   // OAuth callback. NOTE: this is called by Google's redirect, so the user is
   // not authenticated via Authorization header. We rely on the signed `state`
   // token to identify the user.
   app.get("/api/v1/integrations/google/callback", async (req, reply) => {
-    const q = z.object({ code: z.string(), state: z.string(), error: z.string().optional() }).parse(req.query);
+    const q = z.object({ code: z.string().optional(), state: z.string(), error: z.string().optional() }).parse(req.query);
     if (q.error) {
       req.log.warn(
         { component: "google_oauth", event: "oauth.callback.received", outcome: "google_denied", googleError: q.error },
@@ -100,6 +101,7 @@ export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): v
       reply.redirect(`${c.config.WEB_BASE_URL}/settings?google_error=${encodeURIComponent(q.error)}`);
       return;
     }
+    if (!q.code) throw Errors.validation("Missing authorization code.");
     let payload: OauthStatePayload;
     try {
       payload = jwt.verify(q.state, c.config.JWT_SECRET) as OauthStatePayload;
@@ -185,7 +187,13 @@ export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): v
 
   app.post("/api/v1/auth/google/disconnect", async (req) => {
     if (!req.user) throw Errors.unauthorized();
+    const token=await c.google.getStoredToken(req.user.id);
     await c.repos.googleTokens.delete(req.user.id);
+    await c.pool.query(`UPDATE communication_jobs j SET status='canceled',reason='Google disconnected',updated_at=now()
+      FROM communication_threads t WHERE t.id=j.thread_id AND t.user_id=$1 AND j.status='pending'`,[req.user.id]);
+    const revoked=token ? await googleRequest("https://oauth2.googleapis.com/revoke",{
+      method:"POST",body:new URLSearchParams({token:token.refreshToken || token.accessToken})
+    }).then(result=>result.ok,()=>false) : null;
     req.log.info(
       { component: "google_oauth", event: "oauth.disconnect.deleted", userId: req.user.id },
       "google oauth disconnected",
@@ -197,11 +205,11 @@ export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): v
       trigger: "manual",
       accountId: null,
       inputs: {},
-      outputs: {},
+      outputs: {revoked},
       approvalDecision: "not_required",
       outcome: "success",
     });
-    return { connected: false };
+    return { connected: false, revoked };
   });
 }
 
