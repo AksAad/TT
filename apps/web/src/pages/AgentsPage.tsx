@@ -1,3 +1,5 @@
+import { portfolio } from "../components/Operations";
+import { useAuth } from "../auth/AuthContext";
 import { Crews } from "../components/Crews";
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
@@ -40,6 +42,7 @@ function displayStatus(status: string | null | undefined): string {
 function friendlyError(raw: string | null | undefined): { headline: string; detail: string } | null {
   if (!raw) return null;
   const text = raw.trim();
+  if (/params.accountId/.test(text)) return {headline:"This run lacked an account. Choose an account to run it again.",detail:text};
   if (/manual_not_supported|event-driven/i.test(text)) {
     return {
       headline: "This agent is event-driven and runs automatically.",
@@ -100,7 +103,10 @@ export function AgentsPage() {
   const agents = useQuery(() => api.getAgents(), []);
   const runs = useQuery(() => api.getAgentRuns(), []);
   const [runningId, setRunningId] = useState<string | null>(null);
-  const runAgent = useMutation((id: string) => api.runAgent(id));
+  const canRun=useAuth().user?.role!=="readonly";
+  const [accountId,choose]=useState("");
+  const accounts=useQuery(()=>canRun ? portfolio() : Promise.resolve([]));
+  const runAgent = useMutation((id: string) => api.runAgent(id,id==="save-playbook"?accountId:undefined));
   const [expandedRun, setExpandedRun] = useState<string | null>(null);
   const [openRunId, setOpenRunId] = useState<string | null>(null);
   const [liveRun, setLiveRun] = useState<AgentRun | null>(null);
@@ -144,7 +150,7 @@ export function AgentsPage() {
   return (
     <div>
       <h1 className="page-title">Agents</h1>
-      <p className="page-sub">Inspect team responsibilities and recorded activity. Proposed roles have no runtime.</p>
+      <p className="page-sub">Inspect team responsibilities and recorded activity. Select an agent to see its tools and recent runs.</p>
       {agents.data && <Crews agents={agents.data.items} runs={runs.data?.items ?? []} />}
 
       {agents.error != null && <ErrorPanel error={agents.error} onRetry={agents.refetch} />}
@@ -200,7 +206,8 @@ export function AgentsPage() {
             <tbody>
               {agents.data.items.map((a) => {
                 const isRunning = runningId === a.id || a.lastRun?.status === "running";
-                const isEventDriven = a.schedule === null && a.subscribesTo.length > 0;
+                const recovery=a.id==="save-playbook";
+                const isEventDriven = !recovery && a.schedule === null && a.subscribesTo.length > 0;
                 const lastSummary = (() => {
                   if (!a.lastRun) return "";
                   // We don't have full lastRun details from the agents endpoint; look at runs list instead.
@@ -259,10 +266,17 @@ export function AgentsPage() {
                       )}
                     </td>
                     <td>
+                      {recovery && canRun && <div className="op-row">
+                        <select aria-label="Save playbook account" value={accountId} disabled={isRunning} onChange={e=>choose(e.target.value)}>
+                          <option value="">Select account</option>
+                          {accounts.data?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+                        </select>
+                        {accounts.error!=null && <ErrorPanel error={accounts.error} onRetry={accounts.refetch}/>}
+                      </div>}
                       <button
                         type="button"
                         className="btn sm"
-                        disabled={isRunning || isEventDriven}
+                        disabled={!canRun || isRunning || isEventDriven || (recovery && !accountId)}
                         title={isEventDriven ? `Event-driven. Runs automatically on: ${a.subscribesTo.join(", ")}` : undefined}
                         onClick={() => onRun(a.id)}
                       >

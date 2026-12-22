@@ -243,8 +243,8 @@ export const api = {
   getAgents(): Promise<{ items: AgentInfo[] }> {
     return request("/api/v1/agents");
   },
-  runAgent(id: string): Promise<AgentRun> {
-    return request(`/api/v1/agents/${encodeURIComponent(id)}/run`, { method: "POST" });
+  runAgent(id: string,accountId?:string): Promise<AgentRun> {
+    return request(`/api/v1/agents/${encodeURIComponent(id)}/run`, { method: "POST",body:accountId?{accountId}:undefined });
   },
   getAgentRuns(agentId?: string): Promise<{ items: AgentRun[] }> {
     return request(`/api/v1/agents/runs${qs({ agentId })}`);

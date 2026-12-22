@@ -1,6 +1,8 @@
 import { Summary } from "../components/Summary";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
+import { Communication } from "../components/Communication";
+import { AccountIntelligence } from "../components/Intelligence";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import type { ActionKind, ActionProposal, AuditEntry, GoogleStatus, OutreachDraft, ScheduledCall, Signal, TaskPriority, TaskStatus } from "../api/types";
@@ -34,7 +36,13 @@ function daysUntil(dateStr: string | null | undefined): number | null {
   return Math.round(ms / (1000 * 60 * 60 * 24));
 }
 
+function useCanManageAccount() {
+  const {user}=useAuth();
+  return !!user && user.role !== "readonly";
+}
+
 export function AccountDetailPage() {
+  const canWrite = useCanManageAccount();
   const navigate = useNavigate();
   const fromList = useLocation().state?.fromAccounts;
   const back = <button className="btn ghost sm" style={{marginBottom:12}} onClick={() => fromList ? navigate(-1) : navigate("/accounts", {replace:true})}>← Back to accounts</button>;
@@ -109,7 +117,7 @@ export function AccountDetailPage() {
                 {/* Revenue-first: MRR + renewal countdown lead, risk badge second. */}
                 <div className="acct-fold-mrr">
                   <span className="acct-fold-mrr-value num">{formatCurrency(account.mrr)}</span>
-                  <span className="acct-fold-mrr-label">MRR at risk</span>
+                  <span className="acct-fold-mrr-label">{(riskScore?.score ?? -1)>=40 ? "MRR at risk" : "Monthly revenue"}</span>
                 </div>
                 <div className="acct-fold-renewal">
                   <span className="acct-fold-renewal-value num">{renewalCountdown}</span>
@@ -150,7 +158,7 @@ export function AccountDetailPage() {
             </div>
 
             <div className="row-actions">
-              <button
+              {canWrite && <><button
                 type="button"
                 className="btn sm"
                 disabled={recalc.pending}
@@ -169,7 +177,7 @@ export function AccountDetailPage() {
               </button>
               <button type="button" className="btn sm" onClick={() => setShowFollowUp(true)}>
                 Create task
-              </button>
+              </button></>}
               <Link className="btn sm" to={`/?prefill=${prefill}`}>
                 Run Verakion on this account
               </Link>
@@ -190,6 +198,8 @@ export function AccountDetailPage() {
           </div>
         </div>
       </div>
+
+      <AccountIntelligence key={id} accountId={account.id} />
 
       {/* Section 1 — Why at risk: narrative + top 3 risk drivers. */}
       <div className="acct-grid" style={{ marginTop: 16 }}>
@@ -250,6 +260,7 @@ export function AccountDetailPage() {
       {/* Section 4 — Open tasks. */}
       <TasksPanel accountId={id} tasks={tasks} onChanged={refetch} />
 
+      <Communication key={"mail-"+id} accountId={account.id} />
       {/* Section 5 — Recent outreach + scheduled calls. */}
       <div ref={outreachRef}>
         <OutreachPanel accountId={id} outreach={outreach} googleConnected={google.data?.connected ?? false} onChanged={refetch} />
@@ -760,6 +771,7 @@ function OutreachPanel({
   googleConnected: boolean;
   onChanged: () => void;
 }) {
+  const canWrite = useCanManageAccount();
   const [subject, setSubject] = useState(outreach?.subject ?? "");
   const [body, setBody] = useState(outreach?.body ?? "");
   const [note, setNote] = useState("");
@@ -810,7 +822,7 @@ function OutreachPanel({
           Outreach {outreach && <StatusChip value={outreach.status} />}
           <OutreachSourcePill outreach={outreach} />
         </h2>
-        {!outreach && (
+        {canWrite && !outreach && (
           <button
             type="button"
             className="btn"
@@ -837,7 +849,7 @@ function OutreachPanel({
               id="outreach-subject"
               className={`input${outreach?.status === "draft" ? " ai-text" : ""}`}
               value={subject}
-              disabled={decided}
+              disabled={decided || !canWrite}
               onChange={(e) => setSubject(e.target.value)}
             />
           </div>
@@ -852,12 +864,12 @@ function OutreachPanel({
               rows={20}
               style={{ minHeight: 360 }}
               value={body}
-              disabled={decided}
+              disabled={decided || !canWrite}
               onChange={(e) => setBody(e.target.value)}
             />
           </div>
 
-          {decided ? (
+          {decided || !canWrite ? (
             <>
               <p className="muted" style={{ margin: 0 }}>
                 <StatusChip value={outreach.status} />{" "}
@@ -865,7 +877,7 @@ function OutreachPanel({
                   ? `by ${outreach.approvedBy} at ${formatDateTime(outreach.approvedAt)}`
                   : `Created ${formatDateTime(outreach.createdAt)}`}
               </p>
-              {canDeliver && (
+              {canWrite && canDeliver && (
                 <div style={{ marginTop: 10 }}>
                   {askingRecipient && (
                     <div className="field">
@@ -979,6 +991,7 @@ function TasksPanel({
   tasks: import("../api/types").Task[];
   onChanged: () => void;
 }) {
+  const canWrite = useCanManageAccount();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<TaskPriority>("medium");
@@ -1045,7 +1058,7 @@ function TasksPanel({
                   <td className="muted">{t.suggestedOwner ?? "—"}</td>
                   <td className="muted">{t.crmSyncStatus ?? "—"}</td>
                   <td>
-                    {NEXT_STATUS[t.status] && (
+                    {canWrite && NEXT_STATUS[t.status] && (
                       <button
                         type="button"
                         className="btn sm"
@@ -1066,7 +1079,7 @@ function TasksPanel({
         </div>
       )}
 
-      <form onSubmit={onCreate} style={{ marginTop: 12 }}>
+      {canWrite && <form onSubmit={onCreate} style={{ marginTop: 12 }}>
         <h3 className="section-label">New Task</h3>
         <div className="form-row">
           <div className="field">
@@ -1104,7 +1117,7 @@ function TasksPanel({
         <button type="submit" className="btn" disabled={create.pending}>
           {create.pending ? "Creating…" : "Create task"}
         </button>
-      </form>
+      </form>}
     </div>
   );
 }

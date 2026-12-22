@@ -78,3 +78,7 @@ Keep VERAKIS_MCP_TOKEN server-side. Validate upstream tool names, read-only cont
 ### Durable specialist coordination
 
 Reconcile failed or uncertain dispatches against Google before a new request. Live Google and upstream MCP accounts remain untested. Recovery goals compare historical workflow outcomes and never send an unsolicited email.
+
+### Desktop goals and account operations
+
+Use a designated test mailbox to validate Google consent, mailbox scope upgrades and invitation delivery. Rerun desktop QA whenever account data contracts change.

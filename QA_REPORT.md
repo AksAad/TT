@@ -44,3 +44,7 @@ Nine MCP tests passed in isolation, including discovery and access controls. Liv
 ### Durable specialist coordination
 
 Fresh PostgreSQL fixture executed all six background agents and all nine specialists. Concurrent workers, idempotent requests, changed-input rejection, cross-user cancellation, stale writes, three read failures and policy hold, reject, approve and cancellation passed. MCP created one task on replay and denied viewer writes. All 13 targeted MCP and communication tests passed with the database fixture enabled.
+
+### Desktop goals and account operations
+
+Electron rendered all 15 roles and 11 local MCP tools and completed a four-step goal. Verified the Save Playbook control requires an account and produced a successful run. Inspected dashboard weights, added and suppressed a synthetic contact, opened the timeline and verified disconnected mail cannot sync. No renderer errors. Historical failed runs were preserved.

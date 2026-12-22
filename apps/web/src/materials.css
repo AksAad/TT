@@ -284,3 +284,7 @@
 .selection-assistant input { flex:1; }
 .selection-history { overflow:auto; min-height:0; }
 .selection-history .chat-md { font-size:.844rem; margin-block:6px 12px; }
+.goal-steps { padding-left:22px; }
+.goal-steps li { margin-block:12px; padding-left:6px; }
+.goal-steps p { white-space:pre-line; color:var(--fg-secondary,#4a5567); }
+.goal-steps li::marker { color:var(--accent); font-weight:600; }

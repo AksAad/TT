@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { getPortfolioOverview } from "../components/Intelligence";
+import { useAuth } from "../auth/AuthContext";
 import { api } from "../api/client";
 import type { BulkGenerateOutreachResult, BulkScheduleCallsResult } from "../api/types";
 import { ErrorPanel } from "../components/ErrorPanel";
@@ -13,6 +15,9 @@ const PAGE_SIZE = 25;
 
 export function AccountsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const overview = useQuery(getPortfolioOverview);
+  const details = new Map(overview.data?.accounts.map(a => [a.id, a]));
   const prior = useLocation().state?.accounts;
   const [search, setSearch] = useState<string>(prior?.search ?? "");
   const [searchInput, setSearchInput] = useState<string>(prior?.searchInput ?? "");
@@ -56,11 +61,11 @@ export function AccountsPage() {
       <h1 className="page-title">Accounts</h1>
       <p className="page-sub">All tracked accounts and their latest risk classification.</p>
 
-      {highRiskCount >= 1 && (
+      {user && user.role !== "readonly" && highRiskCount >= 1 && (
         <div className="banner warn">
           <div>
             <strong className="num">{highRiskCount}</strong> high-risk account{highRiskCount === 1 ? "" : "s"} (score ≥ 70).
-            <div className="disclaimer">Approval still required for each draft. Nothing is auto-sent.</div>
+            <div className="disclaimer">This count covers the current page. Bulk actions apply to all accounts scoring 70 or higher.</div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button
@@ -154,6 +159,7 @@ export function AccountsPage() {
 
       {error != null && <ErrorPanel error={error} onRetry={refetch} />}
       {loading && <Loading label="Loading accounts…" />}
+      {overview.error != null && <ErrorPanel error={overview.error} onRetry={overview.refetch} />}
       {data && data.items.length === 0 && <Empty label="No accounts match the current filters." />}
 
       {data && data.items.length > 0 && (
@@ -162,7 +168,9 @@ export function AccountsPage() {
             <thead>
               <tr>
                 <th>Name</th>
-                <th>Score</th>
+                <th>Risk</th>
+                <th>Health</th>
+                <th>Owner</th>
                 <th>Primary Risk Factor</th>
                 <th className="num">MRR</th>
                 <th>Plan</th>
@@ -189,6 +197,8 @@ export function AccountsPage() {
                       <span className="faint">—</span>
                     )}
                   </td>
+                  <td className="num" title={details.has(a.id) ? details.get(a.id)!.coverage + "% signal coverage" : undefined}>{details.get(a.id)?.health ?? "—"}</td>
+                  <td>{details.has(a.id) ? details.get(a.id)?.owner ?? "Unassigned" : "—"}</td>
                   <td className="muted">{a.latestScore?.primaryRiskFactor ?? "—"}</td>
                   <td className="num">{formatCurrency(a.mrr)}</td>
                   <td>{a.planTier}</td>

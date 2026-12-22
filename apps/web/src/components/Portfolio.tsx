@@ -5,7 +5,7 @@ import { useQuery } from "../hooks/useQuery";
 import { formatCurrency,formatDate,formatNumber,riskColor,riskCategory } from "../lib/format";
 import { ErrorPanel } from "./ErrorPanel";
 
-export type Member = {id:string;name:string;plan:string|null;industry:string|null;owner:string|null;
+export type Member = {health:number|null;id:string;name:string;plan:string|null;industry:string|null;owner:string|null;
   renewal:string|null; mrr:number;score:number|null;factor:string|null;sessions:number|null;previous:number|null};
 const presets=["All accounts","Healthy","At risk","Critical","High MRR","Upcoming renewals","Low engagement","Declining usage"];
 const clear={preset:presets[0],industry:"",plan:"",owner:"",minHealth:"",maxHealth:"",minMRR:"",maxMRR:"",from:"",to:""};
@@ -19,9 +19,9 @@ const declining=(a:Member)=>a.previous!=null && a.sessions!=null && a.sessions<a
 const gross=(rows:Member[])=>rows.reduce((n,a)=>n+a.mrr,0);
 const inRange=(date:string|null,f:Filter)=>!f.from && !f.to || !!date && (!f.from || date>=f.from) && (!f.to || date<=f.to);
 export function matches(a:Member,f:Filter) {
-  const health=a.score==null ? null : 100-a.score;
+  const health=a.health;
   const end=new Date();end.setDate(end.getDate()+90);
-  if (f.preset==="Healthy" && (a.score==null || a.score>=40)) return false;
+  if (f.preset==="Healthy" && (health==null || health<75)) return false;
   if (f.preset==="At risk" && !risk(a)) return false;
   if (f.preset==="Critical" && (a.score ?? 0)<=70) return false;
   if (f.preset==="High MRR" && a.mrr<10000) return false;
@@ -63,14 +63,14 @@ export function Portfolio({report=false}:{report?:boolean}) {
     } catch(e) {fail(e);} finally {pending(false);}
   }
   const rows=accounts.filter(a=>matches(a,f));
-  const scored=rows.filter(a=>a.score!=null);
+  const scored=rows.filter(a=>a.health!=null);
   const exposed=rows.filter(risk);
   const upcoming=rows.filter(a=>matches(a,{...clear,preset:presets[5]}));
   const measured=rows.filter(a=>a.sessions!=null);
-  const average=scored.length ? formatNumber(scored.reduce((s,a)=>s+100-a.score!,0)/scored.length) : "—";
+  const average=scored.length ? formatNumber(scored.reduce((s,a)=>s+a.health!,0)/scored.length) : "—";
   const summary=[
     rows.length+" accounts represent "+formatCurrency(gross(rows))+" monthly recurring revenue. "+exposed.length+" have elevated risk.",
-    "Average health is "+average+"/100 across "+scored.length+" scored accounts. Health = 100 − risk.",
+    "Average health is "+average+"/100 across "+scored.length+" scored accounts. Health uses available weighted signals over 90 days.",
     exposed.length+" elevated accounts, including "+rows.filter(a=>(a.score??0)>70).length+" critical. Bars show risk out of 100.",
     formatCurrency(gross(exposed))+" gross MRR exposed. Bars compare account revenue, without weighting by probability.",
     upcoming.length+" renewals over the next 90 days represent "+formatCurrency(gross(upcoming))+" MRR.",
@@ -78,7 +78,7 @@ export function Portfolio({report=false}:{report?:boolean}) {
   ];
   const members=[rows,scored,exposed,exposed,upcoming,measured][index] ?? [];
   const list=drill==="risk" ? members.filter(risk) : drill==="decline" ? members.filter(declining) : members;
-  const amount=(a:Member)=>index===1 ? 100-a.score! : index===2 ? a.score! : index===5 ? a.sessions! : a.mrr;
+  const amount=(a:Member)=>index===1 ? a.health! : index===2 ? a.score! : index===5 ? a.sessions! : a.mrr;
   const max=[1,2].includes(index) ? 100 : Math.max(1,...members.map(amount));
   const runs=data.agents.filter(r=>inRange(formatDate(r.startedAt),f));
   const outcomes=data.outcomes.filter(r=>inRange(formatDate(r.createdAt),f) && (index!==8 || r.kind==="recovery"));
@@ -125,14 +125,14 @@ export function Portfolio({report=false}:{report?:boolean}) {
         <span>{r.kind} · {r.status} · {formatDate(r.createdAt)}</span><progress value={r.done} max={r.total || 2}/> {r.baseline ?? "—"} → {r.subsequent ?? "Awaiting score"}</div>)}
       {!outcomes.length && <p>No matching workflows.</p>}
     </> : <>
-      <p>{report ? summary[index] : "Health = 100 − risk. At risk includes critical (>70). High MRR ≥ $10K · Renewals within 90 days · Low engagement < 30 sessions."}</p>
+      <p>{report ? summary[index] : "Healthy ≥ 75. Risk is separate and includes amber and critical accounts. High MRR ≥ $10K · Renewals within 90 days · Low engagement < 30 sessions."}</p>
       <div className="op-row">{[["",members.length+" accounts"],["risk",formatCurrency(gross(members.filter(risk)))+" exposed"],["decline",members.filter(declining).length+" declining"]].map(([key,label])=>
         <button key={key} className="btn sm" aria-pressed={key===drill} onClick={()=>focus(key)}>{label}</button>)}
         <strong>{formatCurrency(gross(list))} MRR</strong></div>
       <div className="table-wrap"><table><thead><tr><th>Account</th><th>Health</th><th>Risk</th><th>MRR</th><th>Sessions</th><th>Renewal</th><th>Owner</th></tr></thead>
         <tbody>{[...list].sort((a,b)=>index===4 ? String(a.renewal).localeCompare(String(b.renewal)) : amount(b)-amount(a)).map(a=><tr key={a.id}>
           <td><Link to={"/accounts/"+a.id}>{a.name}</Link><small>{a.factor}</small><progress max={max} value={amount(a)} aria-label={reports[index]}/></td>
-          <td>{a.score==null ? "—" : 100-a.score}</td><td style={{color:a.score==null ? undefined : riskColor(riskCategory(a.score))}}>{a.score ?? "—"}</td>
+          <td>{a.health ?? "—"}</td><td style={{color:a.score==null ? undefined : riskColor(riskCategory(a.score))}}>{a.score ?? "—"}</td>
           <td>{formatCurrency(a.mrr)}</td><td>{a.previous==null ? "" : Math.round(a.previous)+" → "}{a.sessions==null ? "—" : Math.round(a.sessions)}</td>
           <td>{a.renewal ?? "—"}</td><td>{a.owner ?? "Unassigned"}</td>
         </tr>)}</tbody></table></div>

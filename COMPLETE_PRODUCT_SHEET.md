@@ -93,3 +93,7 @@ MCP exposes authorized tools through JSON-RPC. Persisted write request identitie
 ### Durable specialist coordination
 
 Ten crews include six background agents and nine specialists. GET /api/v1/verakion/crews returns the directory and active handoffs. POST /api/v1/verakion/goals accepts kind review, recovery or booking with accountId and requestId. Booking takes startTime with zone and optional attendees. Recovery saves a draft and a task and reconciles internal reminders. A disconnected booking produces a Teams link with state prepared. Goal execution stays independent of scheduled reports. Workers lease one step for five minutes and retry reads up to three times. They never replay an interrupted write. Review policies use Approvals. Handoffs persist sender, tool, time, plan and evidence on private runs. A previous completed goal supplies context.
+
+### Desktop goals and account operations
+
+Verakion has eight views. Goals displays progress, per-agent evidence and cancellation. Agents reads registered crews and active handoffs. Save Playbook accepts an explicit account and checks its actual risk. Tools lists the role-filtered MCP catalogue. Versioned health, stakeholder suppression, ARR exposure, communication, meeting controls and timeline are available in the desktop. Default health weights are heuristic. Outcome comparisons describe observed changes without assigning cause.

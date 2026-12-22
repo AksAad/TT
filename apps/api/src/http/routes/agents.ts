@@ -28,7 +28,15 @@ export function registerAgentRoutes(app: FastifyInstance, c: Container): void {
     if (await c.repos.agentRuns.isRunning(id)) {
       throw Errors.validation(`Agent "${id}" is already running`, { agentId: id });
     }
-    const runPromise = c.runner.run(agent, "manual", req.user!.id);
+    const params:Record<string,unknown>={};
+    if(id==="save-playbook") {
+      const {accountId}=z.object({accountId:z.string().uuid()}).strict().parse(req.body);
+      if(!await c.repos.accounts.get(accountId)) throw Errors.notFound("Account",accountId);
+      params.accountId=accountId;
+    } else if(agent.schedule===null && agent.subscribesTo?.length) {
+      throw Errors.validation("This agent requires an event trigger.");
+    }
+    const runPromise = c.runner.run(agent, "manual", req.user!.id,params);
     // Give fast agents a moment to complete so the UI sees a final state,
     // but never block the request beyond two seconds.
     const run = await Promise.race([

@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Desktop goals and account operations
+
+Run node apps/desktop/goals.test.cjs with VERAKIS_DEMO_TEST=1 after rebuilding the API and desktop. It operates only on a seeded demo environment and saves a synthetic suppressed stakeholder. The communication worker requires SCHEDULER_ENABLED=true. See specs/06-mail.md for opt-in scopes.
+
 ## Durable specialist coordination
 
 Phase 3 now uses the intelligence and communication services. Apply migrations 013–015 and 018. Type “Start review for Acme Robotics” in chat. Use VERAKIS_DEMO_TEST=1 with node apps/api/demo-journey.cjs against a loopback test cluster for repeatable execution coverage.

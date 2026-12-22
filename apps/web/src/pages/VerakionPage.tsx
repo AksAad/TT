@@ -1,3 +1,5 @@
+import { Goals } from "../components/Goals";
+import { request } from "../api/client";
 import { formatDuration } from "../lib/format";
 import { useQuery } from "../hooks/useQuery";
 import { ErrorPanel } from "../components/ErrorPanel";
@@ -59,11 +61,12 @@ import {
   type PipelineEntry,
 } from "../lib/verakionPipeline";
 
-type Tab = "tasks" | "workflows" | "memory" | "chat" | "activity" | "approvals" | "tools";
+type Tab = "goals" | "tasks" | "workflows" | "memory" | "chat" | "activity" | "approvals" | "tools";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "chat", label: "Chat" },
   { id: "tasks", label: "Tasks" },
+  { id: "goals", label: "Goals" },
   { id: "workflows", label: "Workflows" },
   { id: "memory", label: "Memory" },
   { id: "activity", label: "Activity" },
@@ -801,19 +804,20 @@ function ApprovalsPanel({ refreshKey }: { refreshKey: number }) {
 }
 
 function ToolsPanel() {
-  const {data,error,refetch}=useQuery(()=>verakionApi.tools());
+  const {data,error,refetch}=useQuery(()=>request<{tools:{name:string;description:string;source:string;annotations:{readOnlyHint:boolean}}[];external:string}>("/api/v1/mcp/tools"));
   if(error) return <ErrorPanel error={error} onRetry={refetch}/>;
-  const items=data?.items;
+  const items=data?.tools;
   if (!items) return <Loading label="Loading tools" />;
   if (items.length === 0) {
     return <Empty label="No tools registered" hint="Tool registry will populate once the orchestrator emits its capability manifest." />;
   }
   return (
     <div className="stack">
+      <div className="op-row"><strong>{items.length} MCP tools</strong><small>External connection · {data?.external}</small><button className="btn sm" onClick={refetch}>Refresh tools</button></div>
       {items.map((t) => (
         <div key={t.name} className="panel" style={{ margin: 0 }}>
           <code>{t.name}</code>
-          <small> · {["schedule_call","create_task"].includes(t.name) ? "Automatic within policy" :
+          <small> · {t.source} · {!t.annotations.readOnlyHint && t.name!=="generate_outreach" ? "Automatic within policy" :
             t.name==="generate_outreach" ? "Automatic draft only" : "Read only"}</small>
           <p className="muted" style={{ margin: "6px 0 0 0", fontSize: 12 }}>{t.description}</p>
         </div>
@@ -1048,6 +1052,7 @@ export default function VerakionPage() {
               <ApprovalsPanel refreshKey={refreshKey} />
             </div>
           )}
+          {tab === "goals" && <Goals approvals={()=>setTab("approvals")}/>}
           {tab === "tools" && (
             <div className="verakion-tab-scroll">
               <ToolsPanel />

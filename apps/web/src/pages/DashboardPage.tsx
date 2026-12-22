@@ -8,6 +8,7 @@
  */
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { DashboardIntelligence } from "../components/Intelligence";
 import { api } from "../api/client";
 import type {
   BriefingItem,
@@ -43,7 +44,7 @@ export function DashboardPage() {
   const [callsResult, setCallsResult] = useState<BulkScheduleCallsResult | null>(null);
   const [scheduleFor, setScheduleFor] = useState<{ id: string; name: string } | null>(null);
 
-  const isManager = user?.role === "cs_manager" || user?.role === "admin";
+  const isManager = !!user && user.role !== "readonly";
 
   async function onRefreshSummary() {
     const result = await refreshSummary.run();
@@ -109,14 +110,14 @@ export function DashboardPage() {
             })()}
           </p>
         </div>
-        <div className="page-header-actions">
+        {isManager && <div className="page-header-actions">
           <button type="button" className="btn sm" disabled={bulkOutreach.pending} onClick={onBulkOutreach}>
             {bulkOutreach.pending ? "Generating…" : "Generate outreach (high-risk)"}
           </button>
           <button type="button" className="btn sm" disabled={bulkCalls.pending} onClick={onBulkCalls}>
             {bulkCalls.pending ? "Scheduling…" : "Schedule calls (high-risk)"}
           </button>
-        </div>
+        </div>}
       </div>
 
       {bulkOutreach.error != null && <ErrorPanel error={bulkOutreach.error} />}
@@ -176,10 +177,11 @@ export function DashboardPage() {
         <div className="tile">
           <div className="tile-label">At-risk accounts</div>
           <div className="tile-value">{header.data?.accountsAtRisk ?? data?.totals.red ?? "—"}</div>
-          <div className="tile-sub">Score &ge; 71 in the latest briefing</div>
+          <div className="tile-sub">Scores of 40 or higher</div>
         </div>
       </div>
 
+      <DashboardIntelligence />
       <div className="grid-2">
         <div className="panel" style={{ margin: 0 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
@@ -263,6 +265,7 @@ export function DashboardPage() {
               item={item}
               expanded={expanded === item.account.id}
               onToggle={() => setExpanded(expanded === item.account.id ? null : item.account.id)}
+              canWrite={isManager}
               onGenerate={() => onRowGenerate(item.account.id)}
               onSchedule={() => setScheduleFor({ id: item.account.id, name: item.account.name })}
             />
@@ -303,12 +306,14 @@ function BriefingRow({
   item,
   expanded,
   onToggle,
+  canWrite,
   onGenerate,
   onSchedule,
 }: {
   item: BriefingItem;
   expanded: boolean;
   onToggle: () => void;
+  canWrite: boolean;
   onGenerate: () => void;
   onSchedule: () => void;
 }) {
@@ -333,12 +338,12 @@ function BriefingRow({
       </button>
       <div className="row-actions" style={{ padding: "4px 12px 8px", justifyContent: "flex-end", display: "flex" }}>
         <Link to={`/accounts/${account.id}`} className="btn sm">View account</Link>
-        <button type="button" className="btn sm" onClick={(e) => { e.stopPropagation(); onGenerate(); }}>
+        {canWrite && <><button type="button" className="btn sm" onClick={(e) => { e.stopPropagation(); onGenerate(); }}>
           Generate outreach
         </button>
         <button type="button" className="btn sm" onClick={(e) => { e.stopPropagation(); onSchedule(); }}>
           Schedule call
-        </button>
+        </button></>}
       </div>
       {expanded && (
         <div className="briefing-body">
