@@ -2,6 +2,7 @@ import "dotenv/config";
 import { z } from "zod";
 
 const schema = z.object({
+  WORKSPACE_ID: z.string().uuid().optional(),
   DATABASE_URL: z.string().default("postgres://verakis:verakis@localhost:5432/verakis"),
   API_PORT: z.coerce.number().default(4000),
   API_HOST: z.string().default("0.0.0.0"),

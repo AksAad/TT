@@ -74,6 +74,7 @@ import { AgentRunner } from "./agents/runner";
 import { AgentScheduler } from "./agents/scheduler";
 
 export interface Container {
+  workspaceId: string;
   config: Config;
   pool: Pool;
   events: InMemoryEventBus;
@@ -126,6 +127,11 @@ export interface Container {
 
 export async function buildContainer(config: Config): Promise<Container> {
   const pool = getPool(config.DATABASE_URL);
+  const workspaceId: string = (await pool.query("SELECT id FROM workspace_identity")).rows[0].id;
+  if (config.WORKSPACE_ID && config.WORKSPACE_ID !== workspaceId)
+    throw new Error("Configured workspace does not match this database.");
+  if (config.NODE_ENV==="production" && !config.WORKSPACE_ID)
+    throw new Error("Pin WORKSPACE_ID to the provisioned database identity before production startup.");
   const events = new InMemoryEventBus();
   events.onHandlerError = (event, err) =>
     console.error(`Event handler failed for ${event.type}: ${(err as Error).message}`);
@@ -258,6 +264,7 @@ export async function buildContainer(config: Config): Promise<Container> {
   const health = new ConnectorHealthService(google, repos.googleTokens, repos.integrations, repos.connectorHealth);
 
   const container: Container = {
+    workspaceId,
     config,
     pool,
     events,

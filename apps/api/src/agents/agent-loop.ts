@@ -215,8 +215,8 @@ export async function* runAgentLoop(opts: AgentLoopOptions): AsyncGenerator<Agen
 
       // ---- regular Verakion tool ----
       const tool = TOOL_REGISTRY.get(tc.function.name);
-      if (!tool) {
-        const msg = `Tool ${tc.function.name} is not registered.`;
+      if (!tool || (opts.tools.length && !opts.tools.some(t=>t.function.name===tc.function.name))) {
+        const msg = `Tool ${tc.function.name} is not registered for this agent.`;
         yield { type: "tool_result", toolName: tc.function.name, result: msg };
         messages.push({
           role: "tool",
@@ -353,11 +353,12 @@ async function* runAutoExecution(o: AutoExecOpts): AsyncGenerator<AgentEvent> {
     supporting: o.proposal.supporting,
     expectedImpact: o.proposal.expectedImpact ?? null,
   });
-  await o.plans.setStatus(plan.id, "executing", {
+  const claimed = await o.plans.setStatus(plan.id, "executing", {
     decidedBy: o.ctx.userId,
     decisionReason: "auto-approved (user-instructed safe action)",
   });
 
+  if (claimed===null) throw new Error("Plan already claimed.");
   const started = Date.now();
   try {
     const result = await o.tool.execute(o.ctx, o.proposal.arguments);

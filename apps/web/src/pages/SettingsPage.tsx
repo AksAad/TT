@@ -1,3 +1,4 @@
+import { Membership } from "../components/Membership";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, api } from "../api/client";
 import type { ChurnDefinition } from "../api/types";
@@ -39,7 +40,8 @@ export function SettingsPage() {
   return (
     <div>
       <h1 className="page-title">Settings</h1>
-      <p className="page-sub">Risk thresholds, AI provider, and churn definitions.</p>
+      <p className="page-sub">Organization, access, risk thresholds and provider settings.</p>
+      <Membership/>
 
       {error != null && (
         <div className="error-panel">

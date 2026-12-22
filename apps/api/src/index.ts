@@ -1,3 +1,4 @@
+import { registerGovernance } from "./http/routes/governance";
 /**
  * Verakis API entrypoint.
  * Boots Fastify with CORS, Swagger/OpenAPI, structured error handling,
@@ -54,7 +55,10 @@ async function main(): Promise<void> {
   const container = await buildContainer(config);
 
   const app = Fastify({
-    logger: { level: config.NODE_ENV === "production" ? "info" : "debug" },
+    logger: { level: config.NODE_ENV === "production" ? "info" : "debug",
+      serializers:{req:(r)=>({method:r.method,path:r.url?.split("?")[0]})},
+      redact:["req.headers.authorization","password","accessToken","refreshToken"],
+    },
     bodyLimit: 25 * 1024 * 1024, // CSV uploads
   });
 
@@ -93,7 +97,7 @@ async function main(): Promise<void> {
       });
       return;
     }
-    req.log.error({ err }, "Unhandled error");
+    req.log.error({name:err.name,code:err.code}, "Unhandled error");
     reply.code(500).send({
       error: {
         code: "INTERNAL_ERROR",
@@ -117,15 +121,17 @@ async function main(): Promise<void> {
   // Auth pre-handler for everything under /api/v1 except /auth/login
   const authHook = makeAuthHook(container);
   app.addHook("preHandler", async (req, reply) => {
-    if (!req.url.startsWith("/api/v1")) return;
-    if (req.url.startsWith("/api/v1/auth/login")) return;
+    const path=req.routeOptions.url;
+    if (!path?.startsWith("/api/v1")) return;
+    if (path==="/api/v1/auth/login") return;
     // Google OAuth callback is invoked by Google's redirect (no bearer token);
     // identity comes from the signed `state` token.
-    if (req.url.startsWith("/api/v1/integrations/google/callback")) return;
+    if (path==="/api/v1/integrations/google/callback") return;
     await authHook(req, reply);
   });
 
   registerAuthRoutes(app, container);
+  registerGovernance(app, container);
   registerBriefingRoutes(app, container);
   registerAccountRoutes(app, container);
   registerOutreachRoutes(app, container);

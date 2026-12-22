@@ -2,6 +2,8 @@ import type { Pool } from "pg";
 import type { User, UserRole } from "@verakis/core";
 
 export interface UserWithSecrets extends User {
+  enabled: boolean;
+  sessionVersion: number;
   passwordHash: string;
   apiKeyHash: string | null;
   /**
@@ -18,6 +20,8 @@ function mapUser(r: Record<string, unknown>): UserWithSecrets {
     name: r.name as string,
     role: r.role as UserRole,
     createdAt: (r.created_at as Date).toISOString(),
+    enabled: r.enabled !== false,
+    sessionVersion: Number(r.session_version),
     passwordHash: r.password_hash as string,
     apiKeyHash: (r.api_key_hash as string) ?? null,
     lastBriefedAt: (r.last_briefed_at as Date | null)?.toISOString() ?? null,

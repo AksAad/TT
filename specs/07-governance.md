@@ -11,3 +11,7 @@
 **Acceptance and tests** Run role matrix, expired token, cross-organization request, replay, log redaction, job failure and secret rotation tests.
 
 **Status** PARTIAL at recovery. **Verification** See RECOVERY.md for component evidence. End-to-end acceptance outstanding.
+
+### Workspace access
+
+One organization per PostgreSQL database and API deployment. A workspace-bound token, current membership and session version govern access. Role, password and enablement changes invalidate prior sessions. Admins can rename the workspace and manage members. Specialist calls are scoped to their registered tools.

@@ -1,0 +1,23 @@
+import {it,expect,vi} from "vitest";
+import {makeAuthHook,signToken,requireRole} from "./auth";
+import type {Container} from "../container";
+import type {FastifyRequest,FastifyReply} from "fastify";
+import { randomUUID } from "node:crypto";
+it("binds identity to a database and rejects disabled, stale and foreign sessions",async()=>{
+  const secret=randomUUID();
+  const user={id:randomUUID(),email:"demo@example.test",name:"Viewer",role:"readonly" as const};
+  const get=vi.fn().mockResolvedValue({...user,enabled:true,sessionVersion:1});
+  const auth=makeAuthHook({workspaceId:"alpha",config:{JWT_SECRET:secret},repos:{users:{get}}} as unknown as Container);
+  const request=(org:string,expiry="1h")=>({headers:{authorization:"Bearer "+signToken(user,secret,expiry,org,1)}} as FastifyRequest);
+  const reply={} as FastifyReply;
+  await expect(auth(request("beta"),reply)).rejects.toThrow();
+  await expect(auth(request("alpha","-1s"),reply)).rejects.toThrow();
+  expect(get).not.toHaveBeenCalled();
+  const req=request("alpha");
+  await auth(req,reply);
+  await expect(requireRole("cs_manager")(req)).rejects.toThrow();
+  get.mockResolvedValue({...user,enabled:true,sessionVersion:2});
+  await expect(auth(request("alpha"),reply)).rejects.toThrow();
+  get.mockResolvedValue({...user,enabled:false,sessionVersion:1});
+  await expect(auth(request("alpha"),reply)).rejects.toThrow();
+});

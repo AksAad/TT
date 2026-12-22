@@ -26,9 +26,9 @@ const ROLE_RANK: Record<UserRole, number> = {
   admin: 3,
 };
 
-export function signToken(user: AuthUser, secret: string, expiresIn: string): string {
-  return jwt.sign({ sub: user.id, email: user.email, name: user.name, role: user.role }, secret, {
-    expiresIn,
+export function signToken(user: AuthUser, secret: string, expiresIn: string, workspaceId: string, version:number): string {
+  return jwt.sign({ sub: user.id, version, email: user.email, name: user.name, role: user.role }, secret, {
+    expiresIn, audience: workspaceId, issuer: 'verakis', algorithm:'HS256',
   } as jwt.SignOptions);
 }
 
@@ -45,13 +45,12 @@ export function makeAuthHook(container: Container) {
     const header = req.headers.authorization;
     if (header?.startsWith("Bearer ")) {
       try {
-        const payload = jwt.verify(header.slice(7), container.config.JWT_SECRET) as jwt.JwtPayload;
-        req.user = {
-          id: String(payload.sub),
-          email: String(payload.email),
-          name: String(payload.name),
-          role: payload.role as UserRole,
-        };
+        const payload = jwt.verify(header.slice(7), container.config.JWT_SECRET, {
+          algorithms:["HS256"], issuer:"verakis", audience:container.workspaceId,
+        }) as jwt.JwtPayload;
+        const user=await container.repos.users.get(String(payload.sub));
+        if (!user?.enabled || user.sessionVersion!==payload.version) throw Errors.unauthorized();
+        req.user = {id:user.id,email:user.email,name:user.name,role:user.role};
         return;
       } catch {
         throw Errors.unauthorized();
@@ -62,7 +61,7 @@ export function makeAuthHook(container: Container) {
       // API keys are stored hashed; compare against all users with keys.
       const users = await container.repos.users.all();
       for (const u of users) {
-        if (u.apiKeyHash && (await bcrypt.compare(apiKey, u.apiKeyHash))) {
+        if (u.enabled && u.apiKeyHash && (await bcrypt.compare(apiKey, u.apiKeyHash))) {
           req.user = { id: u.id, email: u.email, name: u.name, role: u.role };
           return;
         }

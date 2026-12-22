@@ -32,3 +32,7 @@ Baseline f20e301 on Windows, Electron separate profile, built React, loopback AP
 - Windows Speech recognized a synthesized WAV with an incorrect phrase. Permission denial, simulated interim and final results, editing and interrupted playback were checked separately. Physical microphone quality, other operating systems and packaged installers were not tested.
 - CSV and Salesforce fixture tests cover parsing, bad data, authentication, pagination and partial responses. Other CRM adapters were registered, without end-to-end vendor tests. No production credentials were used.
 - To repeat the checks, see [desktop development](apps/desktop/README.md). Use an isolated seeded environment. Desktop checks write history and task records.
+
+### Workspace access
+
+10 governance and agent-loop tests passed including stale, disabled, expired and foreign sessions. Inspected the Settings membership form at small desktop size.

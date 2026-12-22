@@ -81,3 +81,7 @@ Local chat handles task creation and draft preparation without a second click. U
 ### Phase 3 build contract
 
 Use persistent, owner-scoped goals with request IDs, a fixed workflow catalogue and typed handoffs between registered agents. Preserve progress on restart. Reads retry within a limit. A failed or interrupted write must never silently repeat. Approval applies only to explicit review rules. Scheduling requires an authorized booking instruction and an unambiguous time. A proposed role counts as implemented only after a real tool is registered and exercised.
+
+### Workspace access
+
+One organization per PostgreSQL database and API deployment. A workspace-bound token, current membership and session version govern access. Role, password and enablement changes invalidate prior sessions. Admins can rename the workspace and manage members. Specialist calls are scoped to their registered tools.

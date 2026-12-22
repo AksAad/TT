@@ -66,3 +66,7 @@ P1 revenue history. The risk trend uses current MRR because no contract-value hi
 ### Phase 3 build contract
 
 Verify the worker, all fifteen roles, access boundaries, scheduled work, package launch and external integration limits before marking complete.
+
+### Workspace access
+
+Use independent signing keys and database roles for each deployment. Rotation invalidates existing sessions. Verify database permissions and encrypted backups on the deployment host.

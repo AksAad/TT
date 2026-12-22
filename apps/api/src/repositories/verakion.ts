@@ -385,7 +385,7 @@ export class AgentPlanRepository {
               decided_at = CASE WHEN $2 IN ('approved','approved_once','autonomous','rejected','blocked','cancelled')
                                 THEN now() ELSE decided_at END,
               decision_reason = COALESCE($4, decision_reason)
-        WHERE id = $1 RETURNING *`,
+        WHERE id = $1 AND ($2 NOT IN ('executing','rejected') OR status='proposed') RETURNING *`,
       [id, status, opts.decidedBy ?? null, opts.decisionReason ?? null],
     );
     return r.rows[0] ? mapPlan(r.rows[0]) : null;

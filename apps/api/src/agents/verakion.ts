@@ -309,7 +309,8 @@ export class VerakionService {
     const tool = TOOL_REGISTRY.get(plan.toolName);
     if (!tool) throw new Error(`Tool ${plan.toolName} is no longer registered.`);
 
-    await this.plans.setStatus(planId, "executing", { decidedBy: userId, decisionReason: reason ?? "approved" });
+    const claimed=await this.plans.setStatus(planId, "executing", { decidedBy: userId, decisionReason: reason ?? "approved" });
+    if(!claimed) throw new Error("Plan already decided.");
     const started = Date.now();
     try {
       const ctx: VerakionContext = { c: this.c, userId, threadId: plan.threadId, approvedByUser: true };

@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Workspace access
+
+Apply migration 012. Read workspace_identity.id in the intended database and set WORKSPACE_ID in production. Sign in again after upgrading. Admins manage membership in Settings.
+
 ## Phase 3 build contract
 
 Continue from 8861067. The agent directory contains six background agents, five registered specialists and four planned roles. Build communication, customer intelligence and MCP adapters separately to avoid competing edits. Run the verified root commands in AGENTS.md before publishing each checkpoint.

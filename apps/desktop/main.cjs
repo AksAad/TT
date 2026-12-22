@@ -62,7 +62,7 @@ function openWorkspace() {
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
     const dest = new URL(url);
-    if (dest.protocol === "https:" && trustedLinks.has(dest.host) && !dest.username && !dest.password) {
+    if (dest.protocol === "https:" && (trustedLinks.has(dest.host) || (dest.host === 'accounts.google.com' && dest.pathname === '/o/oauth2/v2/auth')) && !dest.username && !dest.password) {
       void shell.openExternal(dest.href);
     }
     return { action: "deny" };
