@@ -1,3 +1,4 @@
+if (!process.env.VERAKIS_TEST_EMAIL || !process.env.VERAKIS_TEST_PASSWORD) throw Error("Set VERAKIS_TEST_EMAIL and VERAKIS_TEST_PASSWORD for a disposable workspace.");
 // Run only against an isolated demo API. Creates completed workflow and audit records.
 const assert = require("node:assert/strict");
 const base = "http://127.0.0.1:4000/api/v1";
@@ -13,7 +14,7 @@ async function api(path,body,method="POST",status=200) {
 
 (async()=>{
   assert.equal(process.env.VERAKIS_DEMO_TEST,"1","Use an isolated demo API");
-  token = (await api("/auth/login",{email:"admin@verakis.io",password:"verakis-demo"})).token;
+  token = (await api("/auth/login",{email:process.env.VERAKIS_TEST_EMAIL,password:process.env.VERAKIS_TEST_PASSWORD})).token;
   const accountId = (await api("/accounts?sort=name")).items[0].id;
   await api("/tasks",{accountId,title:"invalid",dueDate:"2027-02-30"},"POST",400);
   const path = "/verakion/workflows";

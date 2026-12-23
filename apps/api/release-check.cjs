@@ -51,7 +51,7 @@ module.exports=async function releaseCheck(c) {
   try {
     await launch(randomUUID(),true);
     await launch(c.workspaceId);
-    const login=await request("/auth/login",200,null,{email:"admin@verakis.io",password:"verakis-demo"});
+    const login=await request("/auth/login",200,null,{email:"admin@verakis.io",password:process.env.VERAKIS_TEST_PASSWORD});
     const member={name:"QA analyst",email:"release@example.test",password:secret(),role:"readonly"};
     const user=await request("/workspace/members",200,login.token,member);
     const viewer=await request("/auth/login",200,null,{email:member.email,password:member.password});
@@ -67,7 +67,7 @@ module.exports=async function releaseCheck(c) {
     await stop();
     await launch(c.workspaceId);
     await request("/auth/me",401,login.token);
-    const renewed=await request("/auth/login",200,null,{email:"admin@verakis.io",password:"verakis-demo"});
+    const renewed=await request("/auth/login",200,null,{email:"admin@verakis.io",password:process.env.VERAKIS_TEST_PASSWORD});
     assert.equal((await request("/settings",200,renewed.token)).criticalRiskThreshold,90);
     await stop();
     for(const value of [member.password,encryption,viewer.token,login.token]) assert.ok(!output.includes(value),"Secret appeared in API logs");

@@ -185,7 +185,7 @@ async function exercise(c) {
     await admin.query("CREATE DATABASE "+db);
     created=true;
     url.pathname="/"+db;
-    Object.assign(process.env,{DATABASE_URL:url.href,SCHEDULER_ENABLED:"false",AI_PROVIDER:"deterministic",
+    Object.assign(process.env,{VERAKIS_TEST_PASSWORD:randomUUID(),DATABASE_URL:url.href,SCHEDULER_ENABLED:"false",AI_PROVIDER:"deterministic",
       GOOGLE_CLIENT_ID:"",GOOGLE_CLIENT_SECRET:"",OPENROUTER_API_KEY:"",ANTHROPIC_API_KEY:"",GEMINI_API_KEY:""});
     execFileSync(process.execPath,["dist/db/migrate.js"],{cwd:__dirname,windowsHide:true,stdio:["ignore","ignore","inherit"]});
     const bootstrap=require("./bootstrap-admin.cjs");

@@ -154,7 +154,7 @@ function verifyPrompt(backend, frontend) {
     "5. cd repo root && docker compose build api web",
     "6. docker compose up -d ; sleep 8 ; confirm migration 009 applied (docker logs verakis-api-1 grep -i migration)",
     "7. GET /health",
-    "8. login admin@verakis.io / verakis-demo to get token",
+    "8. sign in with the isolated credentials supplied at seed time",
     "9. GET /api/v1/verakion/landing — confirm opening leads with DOLLAR figure (e.g. '$83K ... exposed'), time-aware, has 'Since last session' section OR is first-login, suggestions array present, source field",
     "10. GET /api/v1/verakion/activity — confirm reverse-chron feed of operator actions with links",
     "11. GET /api/v1/verakion/autopilot — confirm settings shape (enabled:false default, allowedKinds, dailyActionCap, requireReviewAboveMrr)",

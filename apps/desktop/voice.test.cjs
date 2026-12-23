@@ -1,3 +1,4 @@
+if (!process.env.VERAKIS_TEST_EMAIL || !process.env.VERAKIS_TEST_PASSWORD) throw Error("Set VERAKIS_TEST_EMAIL and VERAKIS_TEST_PASSWORD for a disposable workspace.");
 const { _electron } = require('playwright-core');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -17,7 +18,7 @@ const exe = require('electron');
  page.on('response',r=>{if(r.status()>=400)console.log(r.status(),new URL(r.url()).pathname)});
  await page.waitForTimeout(550);
 
- await page.fill('#login-email','admin@verakis.io');await page.fill('#login-password','verakis-demo');await page.click('button[type=submit]');
+ await page.fill('#login-email',process.env.VERAKIS_TEST_EMAIL);await page.fill('#login-password',process.env.VERAKIS_TEST_PASSWORD);await page.click('button[type=submit]');
  await page.waitForTimeout(1000);
  await page.waitForSelector('.portfolio-line');
  assert.equal(await page.evaluate(()=>typeof window.require),'undefined');

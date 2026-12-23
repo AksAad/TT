@@ -1,6 +1,6 @@
 /**
  * Demo data seeder.
- * - Creates an admin user (admin@verakis.io / verakis-demo) if missing.
+ * - Creates an admin user if missing.
  * - Seeds 12 sample accounts spanning industries, plan tiers, and risk
  *   trajectories (calm / amber / red).
  * - Seeds 30 days of realistic signal history per account so the scoring
@@ -16,7 +16,7 @@ import { buildContainer } from "./container";
 import { hashPassword } from "./http/auth";
 
 const ADMIN_EMAIL = "admin@verakis.io";
-const ADMIN_PASSWORD = "verakis-demo";
+
 
 interface SeedAccount {
   name: string;
@@ -114,6 +114,10 @@ function noise(seed: number, day: number): number {
 
 async function main(): Promise<void> {
   if(process.env.NODE_ENV==="production") throw new Error("Demo seeding is disabled in production.");
+  const ADMIN_PASSWORD = process.env.VERAKIS_TEST_PASSWORD;
+  if (!ADMIN_PASSWORD || ADMIN_PASSWORD.length < 14 || Buffer.byteLength(ADMIN_PASSWORD) > 72) {
+    throw new Error("Set VERAKIS_TEST_PASSWORD for this disposable workspace (14+ characters, up to 72 bytes).");
+  }
   const config = loadConfig();
   const migrationPool = new Pool({ connectionString: config.DATABASE_URL });
   try {
@@ -139,7 +143,7 @@ async function main(): Promise<void> {
       role: "admin",
       passwordHash: hashPassword(ADMIN_PASSWORD),
     });
-    console.log(`Created admin user ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
+    console.log(`Created admin user ${ADMIN_EMAIL}`);
   } else {
     console.log(`Admin user already exists (${ADMIN_EMAIL})`);
   }
@@ -211,7 +215,7 @@ async function main(): Promise<void> {
   c.scheduler.stop();
   await c.pool.end();
   console.log("Seed complete.");
-  console.log(`\nLogin: ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
+  console.log(`\nLogin: ${ADMIN_EMAIL}`);
 }
 
 main().catch((err) => {
