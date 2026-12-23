@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Desktop installation and credentials · 2026-12-23
+
+Run `pnpm.cmd install:win` after the packaged test to install into the current user’s Programs folder and refresh Desktop and Start menu shortcuts. The API and PostgreSQL remain external. Before seeding an isolated demo, supply VERAKIS_TEST_PASSWORD as described in the desktop README. See V21 for the pending GitGuardian check.
+
 ## Interface checkpoint · 2026-12-23
 
 Use the current release instructions below. Run migration 019 before launching the matching API. Health weights are in Settings. Agents has four sections. Check the [QA report](QA_REPORT.md) for the current Windows artifact and verified flows. The local preview uses the built web bundle. Rebuild with `pnpm.cmd desktop:build` after web edits.

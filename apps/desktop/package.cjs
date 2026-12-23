@@ -42,9 +42,41 @@ function copy(source, target) {
   fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL);
 }
 
+function brandWindowsApp(dir) {
+  const { NtExecutable, NtExecutableResource, Resource, Data } = require("resedit");
+  const png = fs.readFileSync(path.join(__dirname, "verakis.png"));
+  assert.equal(png.readUInt32BE(16), 256);
+  assert.equal(png.readUInt32BE(20), 256);
+  const icon = new Data.IconFile();
+  icon.icons.push({ data: Data.RawIconItem.from(png, 256, 256, 32) });
+  fs.writeFileSync(path.join(dir, "Verakis.ico"), Buffer.from(icon.generate()), { flag: "wx" });
+
+  // Only modify the staged application. The stock Electron signature cannot
+  // cover custom resources. Sign the finished program separately for release.
+  const exe = NtExecutable.from(fs.readFileSync(path.join(runtime, "electron.exe")), { ignoreCert: true });
+  const resources = NtExecutableResource.from(exe);
+  const groups = Resource.IconGroupEntry.fromEntries(resources.entries);
+  assert.equal(groups.length, 1);
+  Resource.IconGroupEntry.replaceIconsForResource(resources.entries, groups[0].id, groups[0].lang,
+    icon.icons.map(item => item.data));
+  const [info] = Resource.VersionInfo.fromEntries(resources.entries);
+  for (const locale of info.getAllLanguagesForStringValues()) {
+    info.setFileVersion(version, locale.lang);
+    info.setProductVersion(version, locale.lang);
+    info.setStringValues(locale, {
+      FileDescription: "Verakis", ProductName: "Verakis", InternalName: "Verakis",
+      OriginalFilename: "Verakis.exe", CompanyName: "Verakis",
+    });
+  }
+  info.outputToResourceEntries(resources.entries);
+  resources.outputResource(exe);
+  fs.writeFileSync(path.join(dir, "Verakis.exe"), Buffer.from(exe.generate()), { flag: "wx" });
+}
+
 function assemble(dir) {
   const app = path.join(dir, "resources/app");
-  copy(path.join(runtime, "electron.exe"), path.join(dir, "Verakis.exe"));
+  fs.mkdirSync(dir);
+  brandWindowsApp(dir);
   for (const name of runtimeFiles) copy(path.join(runtime, name), path.join(dir, name));
   for (const name of fs.readdirSync(path.join(runtime, "locales"))) {
     assert.match(name, /^[\w-]+\.pak$/);

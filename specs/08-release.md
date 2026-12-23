@@ -2,7 +2,7 @@
 
 Deploy the matching API and apply migrations through `019_call_details.sql` before using this renderer. Check `release/latest.txt` after packaging and run `pnpm.cmd test:packaged` against the isolated demo API.
 
-**Status** The x64 portable ZIP is for local evaluation. It is unsigned, with stock Electron executable metadata. The renderer and desktop runtime are packaged together. Fastify and PostgreSQL run separately on the workstation. There is no installer, auto-updater or remote API switch.
+**Status** The x64 portable ZIP is for local evaluation. It is unsigned, with the Verakis product name and embedded icon. The renderer and desktop runtime are packaged together. Fastify and PostgreSQL run separately on the workstation. After testing, run `pnpm.cmd install:win` for a per-user copy and Desktop and Start menu shortcuts. There is no auto-updater or remote API switch.
 
 ## Create a candidate
 

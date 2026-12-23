@@ -1,11 +1,13 @@
 # Verakis desktop development
 
+After packaging and running the packaged smoke test, run `pnpm.cmd install:win` from the root to verify the ZIP checksum and install under `%LOCALAPPDATA%\Programs\Verakis`. Search Start for Verakis or open the Desktop shortcut. Keep the full folder together. To remove the install, close the app and remove the two shortcuts and installed build directory. This leaves workspace data and the API alone.
+
 The goals test reads existing stakeholders by default. Set `VERAKIS_TEST_CREATE_CONTACT=1` only on a disposable fixture to add a synthetic contact and test suppression. The workspace test compares Dashboard and Reports colors and exercises outside-click dismissal.
 
 The desktop app uses the recovered React renderer and Fastify API. Run the following from the repository root in PowerShell with the pinned pnpm version. Use a dedicated empty PostgreSQL database that supports pgcrypto. The Fastify entry runs pending migrations on startup.
 
 1. Install dependencies and build with `pnpm install --frozen-lockfile` and `pnpm run build`.
-2. Set DATABASE_URL to the development database in your shell. Set API_HOST to 127.0.0.1, API_PORT to 4000 and SCHEDULER_ENABLED to false. Provide a private JWT_SECRET. For local rules leave OpenRouter, Gemini, Anthropic and Google credentials unset. Keep any real keys outside version control. Run `pnpm migrate`. Only for a disposable demo database, run `pnpm seed` and use the demo credentials printed by that command.
+2. Set DATABASE_URL to the development database in your shell. Set API_HOST to 127.0.0.1, API_PORT to 4000 and SCHEDULER_ENABLED to false. Provide a private JWT_SECRET. For local rules leave OpenRouter, Gemini, Anthropic and Google credentials unset. Keep any real keys outside version control. Run `pnpm migrate`. Only for a disposable demo database, set VERAKIS_TEST_PASSWORD to a unique local password of 14 or more characters (maximum 72 UTF-8 bytes) and run `pnpm seed`. Sign in with admin@verakis.io and your supplied password. Reseeding leaves existing accounts unchanged.
 3. Start the API with `pnpm dev:api` and verify [health](http://127.0.0.1:4000/health). Keep this process running.
 4. In a second terminal launch `pnpm desktop` or use `pnpm dev:desktop` to rebuild the renderer first. No Vite server is needed. To use a browser during development run `pnpm dev:web` and open [the workspace](http://localhost:3100).
 5. Sign in, ask “Which accounts are at risk?” and open the execution log. To review a single account use “Brief me on” followed by its name. Recent conversation search matches titles and summaries. Closing Electron ends the desktop session. The API and database have independent lifecycles.
@@ -28,7 +30,7 @@ With an isolated seeded API, providers disabled and VERAKIS_DEMO_TEST=1, run the
 $env:VERAKIS_DEMO_TEST = "1"
 $env:VERAKIS_COMM_TEST = "1"
 $env:VERAKIS_TEST_EMAIL = "admin@verakis.io"
-$env:VERAKIS_TEST_PASSWORD = "verakis-demo"
+if (!$env:VERAKIS_TEST_PASSWORD) { throw "Supply the password used when seeding this isolated database." }
 pnpm.cmd -r test
 node apps/api/demo-journey.cjs
 pnpm.cmd test:desktop

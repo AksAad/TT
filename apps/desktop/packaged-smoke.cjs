@@ -1,3 +1,4 @@
+if (!process.env.VERAKIS_TEST_EMAIL || !process.env.VERAKIS_TEST_PASSWORD) throw Error("Set VERAKIS_TEST_EMAIL and VERAKIS_TEST_PASSWORD for a disposable workspace.");
 // Run only against a seeded demo API with all providers and scheduler disabled.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -25,10 +26,24 @@ async function test() {
     assert.doesNotMatch(file, /(?:^|\/)\.|\/node_modules\/|\.map$|\.asar$|\.test\./i);
   }
   assert.ok(files.includes("Verakis/resources/app/desktop/build/Voice.exe"));
+  assert.ok(files.includes("Verakis/Verakis.ico"));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "verakis-zip-"));
   try {
     tar("-xf", zip, "-C", work);
     const dir = path.join(work, "Verakis");
+    const { NtExecutable, NtExecutableResource, Resource, Data } = require("resedit");
+    const executable = NtExecutable.from(fs.readFileSync(path.join(dir, "Verakis.exe")));
+    const { entries } = NtExecutableResource.from(executable);
+    const [info] = Resource.VersionInfo.fromEntries(entries);
+    const strings = info.getStringValues({ lang: 1033, codepage: 1200 });
+    assert.equal(strings.ProductName, "Verakis");
+    assert.equal(strings.OriginalFilename, "Verakis.exe");
+    const [group] = Resource.IconGroupEntry.fromEntries(entries);
+    const [embedded] = group.getIconItemsFromEntries(entries);
+    const [standalone] = Data.IconFile.from(fs.readFileSync(path.join(dir, "Verakis.ico"))).icons;
+    const logo = fs.readFileSync(path.join(__dirname, "verakis.png"));
+    assert.ok(Buffer.from(embedded.bin).equals(logo) && Buffer.from(standalone.data.bin).equals(logo));
+    console.log("Windows product metadata, executable icon and shortcut icon verified.");
     const profile = path.join(work, "profile");
     const prompt = "Which accounts are at risk? " + randomUUID().slice(0, 8);
     for (const restart of [false, true]) {
@@ -46,11 +61,11 @@ async function test() {
         });
         const info = await desktop.evaluate(({ app }) => [app.isPackaged, app.getAppPath(), app.getPath("userData")]);
         assert.deepEqual(info, [true, path.join(dir, "resources/app"), profile]);
-        await page.fill("#login-email", "admin@verakis.io");
+        await page.fill("#login-email", process.env.VERAKIS_TEST_EMAIL);
         assert.equal(page.url(), "verakis://workspace/login");
         assert.equal(await page.evaluate(() => typeof window.require), "undefined");
         assert.equal(await page.evaluate(() => typeof window.desktopVoice?.start), "function");
-        await page.fill("#login-password", "verakis-demo");
+        await page.fill("#login-password", process.env.VERAKIS_TEST_PASSWORD);
         if (!restart) {
           // Simulate one disconnected request without interrupting anyone else's API session.
           await page.route("http://127.0.0.1:4000/api/v1/auth/login", route => route.abort("internetdisconnected"), { times: 1 });

@@ -1,5 +1,9 @@
 # Verakis functional QA
 
+## Windows branding and login fixtures · 2026-12-23
+
+253 package tests passed. The isolated journey used a unique password. Workflow, workspace, goals, voice and packaged restart checks passed. Verified executable resources and ICO against the tracked logo and read back both Windows shortcuts. Current unsigned build `Verakis-1.0.0-win32-x64-0418aec0.zip` SHA-256 `837d85855f1f5faf423e3bc271bff690c97a0d436c23fdfccea185e6a3293f06`.
+
 ## Shared workspace palette and account details · 2026-12-23
 
 253 tests passed across nine packages with the SQL communication fixture enabled. Full build, disposable API journey, Electron smoke, workflows, workspace, goals and voice checks passed. Electron verified the shared Dashboard and Reports theme, full-row hover, outside dismissal, 15 agents, health settings, populated call and signal tables and focus and scrolling to Logs. Reviewed 960 × 640 captures. Existing demo contacts were used without adding a suppression fixture. No live provider writes were tested.

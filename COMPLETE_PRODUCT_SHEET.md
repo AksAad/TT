@@ -1,5 +1,7 @@
 # Verakis product and delivery register
 
+Windows packaging now embeds the Verakis name and logo, ships a companion ICO and supports per-user installation with Desktop and Start menu shortcuts. It requires a separately running API and database.
+
 ## Workspace navigation
 
 Dashboard uses the shared neutral palette. Health bands open matching accounts. Account pages show current and previous signal values, meeting details and a compact outcomes preview with a link to the full log. Agents separates Crews, Background agents, Recent runs and Delegations. Settings separates Organization, Health weights, Risk & churn and Connections.

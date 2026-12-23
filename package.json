@@ -19,11 +19,13 @@
     "dev:desktop": "pnpm desktop:build && pnpm desktop",
     "test:desktop": "node apps/desktop/smoke.cjs",
     "package:win": "node apps/desktop/package.cjs",
+    "install:win": "powershell.exe -NoProfile -File apps/desktop/install.ps1",
     "test:packaged": "node apps/desktop/packaged-smoke.cjs"
   },
   "devDependencies": {
     "electron": "45.8.2",
     "playwright-core": "1.66.1",
+    "resedit": "3.1.1",
     "typescript": "^5.5.4"
   },
   "packageManager": "pnpm@11.5.3"

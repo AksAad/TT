@@ -48,7 +48,7 @@ function openWorkspace() {
   window = new BrowserWindow({
     width: 1380, height: 900, minWidth: 960, minHeight: 640, show: false,
     icon: path.join(__dirname, "verakis.png"),
-    title: "Verakis", backgroundColor: "#f5f8fc", autoHideMenuBar: true,
+    title: "Verakis", backgroundColor: "#f7f7f8", autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname,'preload.cjs'),
       nodeIntegration: false, contextIsolation: true, sandbox: true,
