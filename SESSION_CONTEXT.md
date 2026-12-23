@@ -2,7 +2,7 @@
 
 ## Desktop installation and credentials · 2026-12-23
 
-Run `pnpm.cmd install:win` after the packaged test to install into the current user’s Programs folder and refresh Desktop and Start menu shortcuts. The API and PostgreSQL remain external. Before seeding an isolated demo, supply VERAKIS_TEST_PASSWORD as described in the desktop README. See V21 for the pending GitGuardian check.
+Run `pnpm.cmd install:win` after the packaged test to install into the current user’s Programs folder and refresh Desktop and Start menu shortcuts. The API and PostgreSQL remain external. Before seeding an isolated demo, supply VERAKIS_TEST_PASSWORD as described in the desktop README. V21 was verified and closed as a false positive. Keep the meeting link validation guard.
 
 ## Interface checkpoint · 2026-12-23
 

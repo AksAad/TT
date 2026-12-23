@@ -1,6 +1,6 @@
 # Future updates
 
-Confirm the exact GitGuardian match for caa0e6b in the authenticated dashboard. Review existing seeded deployments separately. Updating the seed command does not rotate old accounts.
+Review existing seeded deployments for legacy demo credentials. Updating the seed command does not rotate old accounts.
 
 For multi-process deployments, propagate risk threshold edits across API replicas. The current local runtime applies changes in the process handling the save and reloads on startup. Validate organization provisioning and agent permissions with each deployment’s access model.
 
