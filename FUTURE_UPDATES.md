@@ -1,5 +1,7 @@
 # Future updates
 
+Memory retrieval is lexical and limited to the active notes returned by the repository. Evaluate multilingual recall on representative data before selecting an additional embedding provider.
+
 Check mailbox-specific quoting, sharing permissions and delivery behavior with a designated tenant before rollout. Ambiguous replies stay unbooked. Review the recorded thread and offer new times when needed.
 
 Current requirements remain in COMPLETE_PRODUCT_SHEET.md. This log records dependencies, risks and optional improvements.

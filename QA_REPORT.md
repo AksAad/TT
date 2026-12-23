@@ -1,5 +1,9 @@
 # Verakis functional QA
 
+## Memory and goal acceptance
+
+250 tests passed across nine packages with the optional communication fixture enabled. The disposable journey passed again after the memory change. A separate authenticated check created a unique note, retrieved it by topic over the chat stream and removed it. A chat instruction completed a four-agent account review. Desktop checks passed for the Windows voice helper with synthetic input, microphone denial, transcript editing and playback controls. No physical microphone or customer data was used.
+
 ## Integrated booking replay
 
 The production build and 248 package tests passed with isolated database checks enabled. The disposable journey exercised the communication service, simulated Gmail and Calendar, PostgreSQL claims, goal worker, calendar adapter and post-call task. A direct confirmation created one new booking. A quoted reply, expired offer and repeated sync created no additional events.

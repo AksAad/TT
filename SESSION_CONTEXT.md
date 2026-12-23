@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Memory retrieval
+
+Ask “What do you remember about Acme?” to filter active notes by topic. Test through POST /api/v1/verakion/stream and the actor's /api/v1/verakion/memory records. Approval records never enter the search index.
+
 ## Confirmed meetings
 
 Apply migration 016 with the full migration set. From an account, open Communication and meetings, sync a permitted contact and prepare a draft with meeting options. The scheduler monitors replies when enabled. Sync Gmail checks immediately. Booking results and private briefs appear in Goals.

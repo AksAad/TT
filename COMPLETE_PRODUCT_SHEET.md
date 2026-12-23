@@ -1,5 +1,7 @@
 # Verakis product and delivery register
 
+Memory search uses local sparse TF-IDF embeddings and cosine similarity. The model receives relevant notes and preferences as untrusted context. Approval rules are evaluated separately.
+
 Integrated recovery supports risk detection, internal drafts, authorized Gmail replies with meeting options, customer confirmation, automatic booking within policy, a private meeting brief and a follow-up task. Verified with isolated adapters.
 
 Verakis helps a Customer Success manager find likely churn, identify causes and revenue exposure, prepare an intervention, authorize execution and measure recovery. Verakion coordinates Intelligence → Diagnosis → Strategy → Execution. Customers retain control over consequential actions. Source of truth is the supplied recovery brief with its Liquid Glass addendum. Status is scoped to each row. PARTIAL includes recovered code awaiting verification. BLOCKED requires a dependency.

@@ -1,5 +1,9 @@
 # Verakion workspace
 
+## Local memory and goals
+
+Use “Show my memory about renewal” for scoped recall or “What do you remember?” for all active notes returned by the repository. Vectorization runs locally per query using TF-IDF and cosine similarity. Expired and deleted notes are excluded at read time. The model can see matching notes and preferences, never approval records. Goals accepts review, recovery and booking. Chat also accepts “Start review for Acme Robotics” and “Start recovery for Acme Robotics” with exact account names.
+
 **Objective** A manager needs evidence before choosing an action.
 
 **Requirements and journey** Start a thread, ask about exposure, inspect tool output, revisit history and search, archive, open briefing, inspect activity, approvals, tasks, workflows and memory. Dictate, edit and send with explicit permission.

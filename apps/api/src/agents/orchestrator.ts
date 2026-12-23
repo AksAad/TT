@@ -16,6 +16,7 @@
  * The result is streamed to the SPA via SSE in routes/verakion-stream.ts.
  */
 import type { Tool, LlmProvider } from "../llm";
+import { rankMemory } from "../llm/memory-search";
 import type { Container } from "../container";
 import type { AgentEvent } from "./agent-loop";
 import { runAgentLoop } from "./agent-loop";
@@ -199,8 +200,8 @@ export async function* runOrchestrator(
     buffered.push(ev);
   }
 
-  const preferences = (await c.repos.agentMemory.list(ctx.userId))
-    .filter(m => m.kind !== "approval").slice(0,20).map(({kind,key,value})=>({kind,key,value}));
+  const preferences = rankMemory(await c.repos.agentMemory.list(ctx.userId),userText,true)
+    .slice(0,20).map(({kind,key,value})=>({kind,key,value}));
   const orchestratorIt = runAgentLoop({
     client,
     model: orchestratorModel,

@@ -1,4 +1,5 @@
 import { enqueueGoal } from "../../agents/goals";
+import { rankMemory, recallPattern } from "../../llm/memory-search";
 /**
  * Verakion v2 — SSE streaming chat endpoint.
  *
@@ -54,9 +55,9 @@ export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container)
     }).strict().parse(req.body);
     const userId = req.user!.id;
     const llm = buildLlmProvider(c.config);
-    const recall = /^(?:what do you remember|show (?:my )?memory)[?.]?$/i.test(q.content.trim());
+    const recall = recallPattern.exec(q.content.trim());
     const goal=/^start (recovery|review) for (.{1,150})$/i.exec(q.content.trim());
-    const local = !!goal || recall || !llm.available();
+    const local = !!goal || !!recall || !llm.available();
     const model = local ? localProvider.name : c.config.VERAKION_ORCHESTRATOR_MODEL;
 
     // Resolve or create the chat thread.
@@ -144,8 +145,9 @@ export function registerVerakionStreamRoutes(app: FastifyInstance, c: Container)
     const startTimes = new Map<string, number>();
 
     try {
-      let memory = recall ? (await c.repos.agentMemory.list(userId))
-        .filter(m => m.kind !== "approval").map(m => m.kind + " · " + m.key + " = " + JSON.stringify(m.value)).join("\n\n") : "";
+      let memory = recall ? rankMemory(await c.repos.agentMemory.list(userId),recall[1] ?? "")
+        .map(m => m.kind + " · " + m.key + " = " + JSON.stringify(m.value)).join("\n\n") : "";
+      if(recall?.[1] && !memory) memory="No saved memories match that topic.";
       if(goal) {
         const matches=(await c.repos.accounts.all()).filter(a=>a.name.toLowerCase()===goal[2].trim().toLowerCase());
         if(matches.length!==1) memory="Choose one matching account in Goals.";
