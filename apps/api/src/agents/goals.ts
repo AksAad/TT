@@ -46,7 +46,8 @@ export const goalInput=z.discriminatedUnion("kind",[
   z.object({...ids,kind:z.literal("booking"),startTime:z.string().datetime({offset:true}),
     attendees:z.array(z.string().email()).max(25).default([])}).strict()
 ]);
-type Input=z.infer<typeof goalInput>;
+// The mail worker alone supplies this reference. Public requests use the strict schema.
+type Input=z.infer<typeof goalInput> & {confirmedMailJobId?:string};
 type Goal={id:string;user_id:string;account_id:string;session_version:number;thread_id:string;
   steps:Step[]; handoffs:Receipt[]; status:string; lease:string; kind:Input["kind"]; parameters:Input;
   plan_id:string|null; attempt:number; error:string|null};
@@ -132,7 +133,8 @@ async function finish(db:PoolClient,g:Goal,status:string,summary:string,result?:
 function success(db:PoolClient,g:Goal,preview:string,r?:ToolExecutionResult) {
   const prepared=r?.provider==="teams_deeplink";
   const summary=prepared?"Teams link prepared. No invitation was sent.":
-    r?.provider==="google"?"Google Calendar event booked.":
+    r?.provider==="google"?"Google Calendar event booked. Meeting brief · "+
+      g.handoffs[0]?.summary.slice(0,380)+"\nReview adoption, agree on the next action and record the owner.":
     r?.threads!==undefined?String(r.threads)+" threads · "+r.created+" reminders created · "+r.canceled+" canceled":
     r?.taskId?"Created task · "+r.title:r?.outreachId?"Draft saved · "+r.subject:String(r?.summary ?? preview);
   return finish(db,g,prepared?"prepared":g.handoffs.length+1===g.steps.length?"completed":"queued",summary,r);
@@ -224,6 +226,8 @@ export async function runGoalStep(c:Container) {
       args.attendees=g.parameters.attendees;
     }
     const p=await tool.plan(ctx,args);
+    if(s.tool==="schedule_call" && g.parameters.confirmedMailJobId)
+      p.arguments.confirmedMailJobId=g.parameters.confirmedMailJobId;
     if(readOnlyTools().has(s.tool)) {
       if(s.tool==="summarize_account") {
         const previous=await c.pool.query(`SELECT kind,updated_at FROM workspace_goals

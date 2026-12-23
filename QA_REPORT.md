@@ -1,5 +1,9 @@
 # Verakis functional QA
 
+## Integrated booking replay
+
+The production build and 248 package tests passed with isolated database checks enabled. The disposable journey exercised the communication service, simulated Gmail and Calendar, PostgreSQL claims, goal worker, calendar adapter and post-call task. A direct confirmation created one new booking. A quoted reply, expired offer and repeated sync created no additional events.
+
 Baseline f20e301 on Windows, Electron separate profile, built React, loopback API and isolated seeded PostgreSQL. No live sends.
 
 | Test | Expected behavior | Actual behavior | Result | Failure location |

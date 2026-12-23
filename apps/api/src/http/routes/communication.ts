@@ -38,7 +38,7 @@ export function registerCommunicationRoutes(app:FastifyInstance,c:Container) {
     const [contacts,threads,calls,analysis,policy,google]=await Promise.all([
       c.pool.query("SELECT name,email FROM account_stakeholders WHERE account_id=$1 AND NOT suppressed ORDER BY name",[accountId]),
       c.pool.query(`SELECT t.id,t.recipient,t.subject,t.snippet,t.direction,t.message_at,t.message_id,t.message_count,
-        j.id AS job_id,j.status,j.body,j.due_at,j.reason FROM communication_threads t
+        j.id AS job_id,j.status,j.body,j.due_at,j.reason,j.meeting_offer IS NOT NULL AS offered FROM communication_threads t
         LEFT JOIN communication_jobs j ON t.id=j.thread_id AND t.message_id=j.source_message
         WHERE t.user_id=$1 AND t.account_id=$2 ORDER BY t.message_at DESC LIMIT 50`,[uid,accountId]),
       c.pool.query(`SELECT id,start_time,end_time,agenda,attendees FROM scheduled_calls
@@ -61,8 +61,8 @@ export function registerCommunicationRoutes(app:FastifyInstance,c:Container) {
   });
   app.post(base+"/draft",guard,async req=>{
     const {accountId}=params.parse(req.params);
-    const {threadId}=z.object({threadId:z.string().uuid()}).parse(req.body);
-    return draftReply(c,req.user!.id,accountId,threadId);
+    const {threadId,offerFrom}=z.object({threadId:z.string().uuid(),offerFrom:instant.optional()}).parse(req.body);
+    return draftReply(c,req.user!.id,accountId,threadId,offerFrom);
   });
   app.post(base+"/jobs/:id",guard,async req=>{
     const {accountId,id}=params.extend({id:z.string().uuid()}).parse(req.params);
@@ -83,7 +83,8 @@ export function registerCommunicationRoutes(app:FastifyInstance,c:Container) {
     await contact(c,accountId,body.recipient);
     const r=await c.pool.query(`UPDATE communication_jobs j SET status='pending',approved=$4,updated_at=now(),due_at=$5,
       body=$6,reason=NULL FROM communication_threads t WHERE j.id=$1 AND t.id=j.thread_id AND j.status='draft'
-      AND t.user_id=$2 AND t.account_id=$3 AND t.recipient=$7 AND j.source_message=t.message_id AND t.message_id=$8`,
+      AND t.user_id=$2 AND t.account_id=$3 AND t.recipient=$7 AND j.source_message=t.message_id AND t.message_id=$8
+      AND (j.meeting_offer IS NULL OR (j.body=$6 AND j.offer_until>greatest(now(),$5::timestamptz)))`,
       [id,uid,accountId,body.approved,body.dueAt,body.body,body.recipient,body.source]);
     if(!r.rowCount) throw Errors.validation("The draft or recipient changed. Refresh before scheduling.");
     await auditCommunication(c,uid,accountId,"communication.queued",{jobId:id,dueAt:body.dueAt,approved:body.approved});

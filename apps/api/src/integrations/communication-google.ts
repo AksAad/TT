@@ -21,7 +21,7 @@ async function call(url:string,token:string,method="GET",body?:unknown) {
 }
 
 const threadSchema=z.object({id:providerId,messages:z.array(z.object({
-  internalDate:z.coerce.number().int().min(1).max(8640000000000000),
+  id:providerId.optional(),internalDate:z.coerce.number().int().min(1).max(8640000000000000),
   labelIds:z.array(z.string()).optional(), snippet:z.string().default(""),
   payload:z.object({headers:z.array(z.object({name:z.string(),value:z.string()}))})
 }))});
@@ -44,11 +44,26 @@ export function parseThread(input:unknown,mailbox:string,recipient:string) {
     if((!outbound && !(from===recipient && to===mailbox)) || get("cc") || get("bcc")) return null;
     const subject=get("subject"),id=get("message-id");
     if(!subject.trim() || subject.length>400 || /[\r\n]/.test(subject) || !messageId.test(id)) return null;
-    return {id,subject,date:new Date(m.internalDate),direction:outbound?"outbound":"inbound",snippet:m.snippet.slice(0,500)};
+    return {id,subject,gmailId:m.id,replyTo:get("in-reply-to"),automatic:!!get("auto-submitted") && get("auto-submitted")!=="no",
+      date:new Date(m.internalDate),direction:outbound?"outbound":"inbound",snippet:m.snippet.slice(0,500)};
   });
   const latest=parsed.sort((a,b)=>(b?.date.getTime() ?? 0)-(a?.date.getTime() ?? 0))[0];
   if(!latest || parsed.some(m=>!m) || mailbox===recipient) return null;
-  return {...latest,providerId:t.id,count:parsed.length};
+  const previous=parsed[1];
+  const parent=previous?.direction==="outbound" && latest.replyTo===previous.id ? previous.gmailId : undefined;
+  return {...latest,parent,providerId:t.id,count:parsed.length};
+}
+
+// Only examine a direct reply to an authorized offer. Never persist full mail.
+export async function confirmationCode(token:string,id:string,thread:string) {
+  const raw=await call(gmail+"/messages/"+providerId.parse(id)+"?format=full&fields=id,threadId,payload(mimeType,body/data,parts(mimeType,body/data))",token);
+  if(raw?.id!==id || raw.threadId!==thread) return;
+  const payload=raw.payload;
+  const part=payload?.mimeType==="multipart/alternative"?
+    payload.parts?.find((p:{mimeType:string})=>p.mimeType==="text/plain"):payload;
+  if(part?.mimeType!=="text/plain" || typeof part.body?.data!=="string" || part.body.data.length>32768) return;
+  const text=Buffer.from(part.body.data,"base64url").toString("utf8").trim();
+  return /^CONFIRM ([0-9A-F]{16})$/i.exec(text)?.[1]?.toUpperCase();
 }
 
 export async function fetchThread(token:string,id:string,mailbox:string,recipient:string) {

@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Confirmed meetings
+
+Apply migration 016 with the full migration set. From an account, open Communication and meetings, sync a permitted contact and prepare a draft with meeting options. The scheduler monitors replies when enabled. Sync Gmail checks immediately. Booking results and private briefs appear in Goals.
+
 ## Desktop goals and account operations
 
 Run node apps/desktop/goals.test.cjs with VERAKIS_DEMO_TEST=1 after rebuilding the API and desktop. It operates only on a seeded demo environment and saves a synthetic suppressed stakeholder. The communication worker requires SCHEDULER_ENABLED=true. See specs/06-mail.md for opt-in scopes.

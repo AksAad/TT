@@ -17,4 +17,6 @@ Choosing **Book** uses `POST /api/v1/accounts/:id/schedule-call` and checks avai
 
 ## Verification
 
+Migration 016 links an optional meeting offer to an outgoing reply. A validated confirmation queues one booking goal keyed by the delivery job UUID. The calendar agent checks the sender, account contact, time and current policy, including after a hold. It checks shared availability again before inviting. The brief stays private in Goals.
+
 Use the API and web test commands in [the mail specification](06-mail.md). Simulated Google requests cover daylight-saving boundaries, attendee conflicts, rescheduling and cancellation. Live event creation and invitation delivery require authorized credentials and remain unverified. Provider reference for [patching events](https://developers.google.com/workspace/calendar/api/v3/reference/events/patch) and [free/busy](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query).

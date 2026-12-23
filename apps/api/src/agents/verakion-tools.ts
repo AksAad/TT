@@ -342,7 +342,7 @@ const createTask: VerakionTool = {
 // Direct scheduling instructions run once unless an explicit policy restricts them.
 async function bookingPolicy(ctx: VerakionContext, accountId: string) {
   const actor = await ctx.c.repos.users.get(ctx.userId);
-  if (!actor || !["cs_manager", "cs_leadership", "revops", "admin"].includes(actor.role)) {
+  if (!actor?.enabled || !["cs_manager", "cs_leadership", "revops", "admin"].includes(actor.role)) {
     throw new Error("Scheduling requires Customer Success write access.");
   }
   const rule = await ctx.c.repos.approvalPolicies.resolve(ctx.userId, "schedule.book_call", accountId);
@@ -399,6 +399,10 @@ const scheduleCall: VerakionTool = {
   async execute(ctx, args) {
     const accountId = String(args.accountId);
     const times = meeting.parse(args);
+    if(args.confirmedMailJobId) {
+      await checkMeetingOffer(ctx.c,ctx.userId,accountId,String(args.confirmedMailJobId),times.attendees,times.startTime);
+      if(args.provider!=="google") throw new Error("Reconnect Google to book confirmed times.");
+    }
     const provider = z.enum(["google", "teams_deeplink"]).parse(args.provider);
     const authorize = async () => {
       const { rule, needsReview } = await bookingPolicy(ctx, accountId);
@@ -559,7 +563,7 @@ const probeConnectorHealth: VerakionTool = {
 // ---------------------------------------------------------------------------
 // Registry
 // ---------------------------------------------------------------------------
-import { analyzeThread, coordinateFollowUp } from "../services/communication";
+import { analyzeThread, coordinateFollowUp, checkMeetingOffer } from "../services/communication";
 import { analyzeRevenue, measureOutcome } from "../services/intelligence";
 
 type Analysis = (c:Container,userId:string,accountId:string)=>Promise<Record<string,unknown>>;

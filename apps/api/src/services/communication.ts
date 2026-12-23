@@ -1,6 +1,7 @@
 import { Errors } from "@verakis/core";
 import type { Container } from "../container";
-import { fetchThread, mailScope, searchThreads, sendReply } from "../integrations/communication-google";
+import { confirmationCode, suggestSlots, fetchThread, mailScope, searchThreads, sendReply } from "../integrations/communication-google";
+import { randomBytes } from "node:crypto";
 
 export async function assertOperator(c:Container,userId:string) {
   const user=await c.repos.users.get(userId);
@@ -87,28 +88,86 @@ async function merge(c:Container,userId:string,accountId:string,mailbox:string,r
     [userId,accountId,mailbox,recipient,t.providerId,t.subject,t.snippet,t.id,t.date,t.direction,t.count]);
 }
 
+type Option={code:string;startTime:string};
+type Offer={options:Option[];version:number};
+
+async function confirmOffer(c:Container,userId:string,accountId:string,mailbox:string,recipient:string,t:Thread,token:string) {
+  if(t.direction!=="inbound" || !t.parent || !t.gmailId || t.automatic) return;
+  const {rows:[job]}=await c.pool.query<{id:string;meeting_offer:Offer}>(`SELECT j.id,j.meeting_offer
+    FROM communication_jobs j JOIN communication_threads x ON x.id=j.thread_id
+    WHERE x.user_id=$1 AND x.account_id=$2 AND x.mailbox=$3 AND x.recipient=$4 AND x.provider_thread=$5
+      AND j.delivery_id=$6 AND j.status='sent' AND j.offer_until>now() AND x.message_id=$7`,
+    [userId,accountId,mailbox,recipient,t.providerId,t.parent,t.id]);
+  if(!job) return;
+  const actor=await c.repos.users.get(userId);
+  if(!actor?.enabled || actor.sessionVersion!==job.meeting_offer.version) return;
+  await contact(c,accountId,recipient);
+  const code=await confirmationCode(token,t.gmailId,t.providerId);
+  const slot=job.meeting_offer.options.find(o=>o.code===code);
+  const valid=slot && Date.parse(slot.startTime)>Date.now();
+  if(valid) {
+    const {enqueueGoal}=await import("../agents/goals.js");
+    // The same ID is reused if a process stops between enqueue and close.
+    await enqueueGoal(c,userId,{kind:"booking",accountId,attendees:[recipient],startTime:slot.startTime,
+      requestId:job.id,confirmedMailJobId:job.id});
+  }
+  await c.pool.query("UPDATE communication_jobs SET offer_until=NULL WHERE id=$1",[job.id]);
+  await auditCommunication(c,userId,accountId,valid?"meeting.confirmed":"meeting.unconfirmed",{jobId:job.id});
+}
+
+export async function checkMeetingOffer(c:Container,userId:string,accountId:string,jobId:string,attendees:string[],startTime:string) {
+  const {rows:[row]}=await c.pool.query(`SELECT t.mailbox,t.recipient,j.meeting_offer FROM communication_jobs j
+    JOIN communication_threads t ON j.thread_id=t.id WHERE j.id=$1 AND t.user_id=$2 AND t.account_id=$3 AND j.status='sent'`,
+    [jobId,userId,accountId]);
+  const actor=await c.repos.users.get(userId);
+  const google=await c.google.status(userId);
+  if(!row || !actor?.enabled || actor.sessionVersion!==row.meeting_offer?.version ||
+    !row.meeting_offer.options.some((o:Option)=>o.startTime===startTime) ||
+    attendees.length!==1 || attendees[0]!==row.recipient || !google.connected || google.email?.toLowerCase()!==row.mailbox)
+    throw Errors.validation("Booking authorization changed.");
+  await contact(c,accountId,row.recipient);
+}
+
 export async function syncContact(c:Container,userId:string,accountId:string,recipient:string) {
   await assertOperator(c,userId);
   await contact(c,accountId,recipient);
   const {token,mailbox}=await gmail(c,userId);
   const threads=await searchThreads(token,mailbox,recipient);
-  for(const t of threads) await merge(c,userId,accountId,mailbox,recipient,t);
+  for(const t of threads) {
+    await merge(c,userId,accountId,mailbox,recipient,t);
+    await confirmOffer(c,userId,accountId,mailbox,recipient,t,token);
+  }
   const result=await coordinateFollowUp(c,userId,accountId);
   await auditCommunication(c,userId,accountId,"communication.synced",{count:threads.length});
   return {...result,received:threads.length};
 }
 
-export async function draftReply(c:Container,userId:string,accountId:string,threadId:string) {
+export async function draftReply(c:Container,userId:string,accountId:string,threadId:string,offerFrom?:string) {
   const {rows:[thread]}=await c.pool.query("SELECT * FROM communication_threads WHERE id=$1 AND user_id=$2 AND account_id=$3",
     [threadId,userId,accountId]);
   if(!thread) throw Errors.notFound("Thread",threadId);
   const name=await contact(c,accountId,thread.recipient);
   const account=await c.repos.accounts.get(accountId);
   const greeting=thread.direction==="inbound" ? "Thank you for your note about " : "I wanted to follow up on ";
-  const body="Hi "+name+",\n\n"+greeting+thread.subject.replace(/^re:\s*/i,"")+
+  let body="Hi "+name+",\n\n"+greeting+thread.subject.replace(/^re:\s*/i,"")+
     ". Would a short review of your goals for "+account?.name+" this week be useful?\n\nBest,\n"+(await c.repos.users.get(userId))?.name;
-  const {rows}=await c.pool.query(`INSERT INTO communication_jobs(thread_id,source_message,body,due_at,status)
-    VALUES($1,$2,$3,now()+interval '1 day','draft') ON CONFLICT DO NOTHING RETURNING id`,[thread.id,thread.message_id,body]);
+  let offer:Offer|null=null;
+  if(offerFrom) {
+    if(Date.parse(offerFrom)<=Date.now()) throw Errors.validation("Select a future meeting window.");
+    const {token,mailbox}=await gmail(c,userId);
+    if(thread.mailbox!==mailbox) throw Errors.validation("Mailbox changed. Sync the conversation.");
+    const actor=await c.repos.users.get(userId);
+    if(!actor?.enabled || actor.role==="readonly") throw Errors.forbidden("propose a meeting");
+    const slots=await suggestSlots(token,offerFrom,[thread.recipient]);
+    if(!slots.length) throw Errors.validation("No shared availability. Choose a different start time.");
+    const options=slots.map(({startTime})=>({startTime,code:randomBytes(8).toString("hex").toUpperCase()}));
+    offer={version:actor.sessionVersion,options};
+    body+="\n\nFor a 30-minute meeting, reply with just one CONFIRM line below. Remove quoted text and signatures. Times are UTC."+
+      options.map(o=>"\n\n"+o.startTime.slice(0,16).replace("T"," ")+" UTC\nCONFIRM "+o.code).join("");
+  }
+  const {rows}=await c.pool.query(`INSERT INTO communication_jobs(thread_id,source_message,body,due_at,status,meeting_offer,offer_until)
+    VALUES($1,$2,$3,now()+interval '1 day','draft',$4,$5) ON CONFLICT DO NOTHING RETURNING id`,
+    [thread.id,thread.message_id,body,offer,offer?.options.at(-1)?.startTime]);
   if(!rows.length) throw Errors.validation("A follow-up for this message already exists.");
   await auditCommunication(c,userId,accountId,"communication.drafted",{jobId:rows[0].id});
   return rows[0];
@@ -169,7 +228,8 @@ export async function processCommunicationQueue(c:Container) {
   // concurrent API processes do not repeatedly scan the same Gmail thread.
   const watched=await c.pool.query(`UPDATE communication_threads t SET updated_at=now() WHERE t.id IN (
     SELECT x.id FROM communication_threads x WHERE x.updated_at<now()-interval '5 minutes'
-    AND (EXISTS (SELECT 1 FROM communication_jobs j WHERE j.thread_id=x.id AND j.source_message=x.message_id
+    AND (EXISTS (SELECT 1 FROM communication_jobs j WHERE j.thread_id=x.id AND j.status='sent' AND j.offer_until>now())
+      OR EXISTS (SELECT 1 FROM communication_jobs j WHERE j.thread_id=x.id AND j.source_message=x.message_id
         AND (j.status IN ('pending','draft') OR (j.status='sent' AND j.updated_at>now()-interval '1 day')))
       OR EXISTS (SELECT 1 FROM communication_reminders r JOIN tasks a ON a.id=r.task_id
         WHERE r.thread_id=x.id AND a.status IN ('open','in_progress')))
@@ -188,6 +248,7 @@ export async function processCommunicationQueue(c:Container) {
         await merge(c,userId,accountId,mailbox,thread.recipient,latest);
         await coordinateFollowUp(c,userId,accountId);
       }
+      if(latest) await confirmOffer(c,userId,accountId,mailbox,thread.recipient,latest,token);
     } catch {
       await auditCommunication(c,userId,accountId,"communication.watch_skipped",{threadId:thread.id},true);
     }

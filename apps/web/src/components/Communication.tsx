@@ -7,7 +7,7 @@ import { ErrorPanel } from "./ErrorPanel";
 
 type Job={id:string;recipient:string;subject:string;status:string;reason:string|null;updated_at:string};
 type Thread={id:string;recipient:string;subject:string;direction:string;snippet:string;message_at:string;message_count:number;
-  message_id:string;job_id?:string;body:string;due_at:string;status:string;reason:string};
+  message_id:string;job_id?:string;body:string;due_at:string;status:string;reason:string;offered?:boolean};
 type Snapshot={analysis:{summary:string};policy:string;budget:number|null;worker:boolean;configured:boolean;connected:boolean;readable:boolean;
   threads:Thread[];history:Job[];contacts:{email:string;name:string}[];
   calls:{id:string;start_time:string;agenda:string;attendees:string[]}[]};
@@ -86,6 +86,14 @@ export function AccountCommunication({id}:{id:string}) {
         {!t.job_id && <button className="btn sm" disabled={busy} onClick={()=>void act(async()=>{
           await post("/draft",{threadId:t.id});return "Draft saved in Verakis.";
         })}>Prepare reply</button>}
+        {!t.job_id && connected && <div className="op-row">
+          <label>Offer times from · {zone} <input type="datetime-local" value={from}
+            onChange={e=>{setFrom(e.target.value);setSlots([]);}}/></label>
+          <button className="btn sm" disabled={busy || !from} onClick={()=>void act(async()=>{
+            await post("/draft",{threadId:t.id,offerFrom:new Date(from).toISOString()});
+            return "Draft saved. A direct confirmation will schedule the selected time under your booking policy.";
+          })}>Draft with meeting options</button>
+        </div>}
         {t.status==="draft" && <form className="op-editor" onSubmit={e=>{
           e.preventDefault();
           const form=new FormData(e.currentTarget);
@@ -98,7 +106,8 @@ export function AccountCommunication({id}:{id:string}) {
             return "Delivery status · "+r.status+(r.reason?" · "+r.reason:"");
           });
         }}>
-          <label className="wide">Reply to {t.recipient}<textarea name="body" required rows={5} maxLength={12000} defaultValue={t.body}/></label>
+          <label className="wide">Reply to {t.recipient}<textarea name="body" required rows={t.offered?12:5} readOnly={t.offered} maxLength={12000} defaultValue={t.body}/></label>
+          {t.offered && <small className="wide">After sending, a matching confirmation starts a booking goal. {data.worker?"Replies are monitored automatically.":"Sync Gmail to check replies while monitoring is off."}</small>}
           {data.worker && <label>Send at · {zone}<input type="datetime-local" name="due" defaultValue={localTime(t.due_at)}/></label>}
           {data.worker && <button className="btn sm" value="later" disabled={busy || !connected || data.policy==="block"}>{approval?"Approve and schedule":"Schedule reply"}</button>}
           <button className="btn sm" value="now" disabled={busy || !connected || data.policy==="block"}>{approval?"Approve and send":"Send now"}</button>

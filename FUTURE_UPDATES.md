@@ -1,5 +1,7 @@
 # Future updates
 
+Check mailbox-specific quoting, sharing permissions and delivery behavior with a designated tenant before rollout. Ambiguous replies stay unbooked. Review the recorded thread and offer new times when needed.
+
 Current requirements remain in COMPLETE_PRODUCT_SHEET.md. This log records dependencies, risks and optional improvements.
 
 |Priority|Item and reason for deferral|Dependency and proposed approach|

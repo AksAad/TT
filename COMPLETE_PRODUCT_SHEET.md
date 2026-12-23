@@ -1,5 +1,7 @@
 # Verakis product and delivery register
 
+Integrated recovery supports risk detection, internal drafts, authorized Gmail replies with meeting options, customer confirmation, automatic booking within policy, a private meeting brief and a follow-up task. Verified with isolated adapters.
+
 Verakis helps a Customer Success manager find likely churn, identify causes and revenue exposure, prepare an intervention, authorize execution and measure recovery. Verakion coordinates Intelligence → Diagnosis → Strategy → Execution. Customers retain control over consequential actions. Source of truth is the supplied recovery brief with its Liquid Glass addendum. Status is scoped to each row. PARTIAL includes recovered code awaiting verification. BLOCKED requires a dependency.
 
 |Phase and capability|Status|Contract and remaining scope|

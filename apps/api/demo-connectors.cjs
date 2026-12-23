@@ -30,11 +30,31 @@ module.exports=async function connectors(ctx,account) {
   const original=global.fetch;
   const thread=[{accountId,from:to,topic:"adoption training"}];
   const previous=c.google;
-  c.google={status:async()=>({connected:true}),getAccessToken:async()=>"demo"};
+  const {mailScope}=require("./dist/integrations/communication-google");
+  const mailbox="cs@example.test";
+  const messages=[];
+  const addMessage=(id,outbound,parent)=>{
+    const headers=Object.entries({From:outbound?mailbox:to,To:outbound?to:mailbox,
+      Subject:"Adoption review","Message-ID":"<"+id+"@example.test>",
+      ...(parent?{"In-Reply-To":"<"+parent+"@example.test>"}:{})}).map(([name,value])=>({name,value}));
+    messages.push({id,internalDate:1700000000000+messages.length,payload:{headers}});
+  };
+  let confirmation="",sentId="";
+  c.google={status:async()=>({connected:true,email:mailbox,scopes:[mailScope]}),getAccessToken:async()=>"demo"};
   global.fetch=async (url,options)=>{
     assert.equal(options.headers.Authorization,"Bearer demo");
-    const body=JSON.parse(options.body);
+    const body=options.body && JSON.parse(options.body);
     const path=new URL(url).pathname;
+    if(path.endsWith("/threads")) return Response.json({threads:[{id:"testthread"}]});
+    if(path.endsWith("/threads/testthread")) return Response.json({id:"testthread",messages});
+    if(path.endsWith("/messages/send")){
+      assert.equal(body.threadId,"testthread");
+      sentId="out"+messages.length;
+      addMessage(sentId,true);
+      return Response.json({id:sentId,threadId:"testthread"});
+    }
+    if(path.includes("/messages/in")) return Response.json({id:messages.at(-1).id,threadId:"testthread",
+      payload:{mimeType:"text/plain",body:{data:Buffer.from(confirmation).toString("base64url")}}});
     if(path.endsWith("/freeBusy")){
       const busy=body.timeMin===busyStart ? [{start:busyStart,end:offset(30)}] : [];
       assert.deepEqual(body.items,[{id:"primary"},{id:to}]);
@@ -68,7 +88,7 @@ module.exports=async function connectors(ctx,account) {
       const outcome=await c.gateway.decideApprove({ownerUserId:userId,accountId,kind:"outreach.send_email",proposalId:draft.id});
       assert.equal(outcome.decision,"autonomous");
       const envelope=await createGmailDraft("demo","cs@example.test",recipient,draft.subject,message,"Demo");
-      // Sink only. No Gmail send method exists in production.
+      // Sink only. The reply adapter has a separate test below.
       sent.set(draft.id,envelope.messageId);
       await c.audit.record({actorType:"system",actorId:"demo",accountId,action:"demo.mail.sent",trigger:"demo",
         inputs:{draftId:draft.id},outputs:envelope,approvalDecision:"not_required",outcome:"success"});
@@ -104,5 +124,29 @@ module.exports=async function connectors(ctx,account) {
     const tasks=await c.repos.tasks.list({accountId});
     assert.equal(tasks.filter(t=>t.description.includes(calls[0].id)).length,1);
     console.log("Calendar availability, participant conflict, autonomous booking, replay, reminder and task passed");
+    const {syncContact,draftReply,runDelivery}=require("./dist/services/communication");
+    const {runGoalStep}=require("./dist/agents/goals");
+    await c.pool.query("INSERT INTO account_stakeholders(account_id,name,email,role) VALUES ($1,'Demo',$2,'champion') ON CONFLICT DO NOTHING",[accountId,to]);
+    const sync=()=>syncContact(c,userId,accountId,to);
+    addMessage("initial",false);
+    for(const mode of ["quoted","expired","valid"]) {
+      await sync();
+      const {rows:[linked]}=await c.pool.query("SELECT id FROM communication_threads WHERE user_id=$1 AND account_id=$2",[userId,accountId]);
+      const job=await draftReply(c,userId,accountId,linked.id,offset(180));
+      const {rows:[offer]}=await c.pool.query("UPDATE communication_jobs SET status='pending',approved=true,due_at=now() WHERE id=$1 RETURNING meeting_offer",[job.id]);
+      await runDelivery(c,job.id);
+      assert.equal((await c.pool.query("SELECT status FROM communication_jobs WHERE id=$1",[job.id])).rows[0].status,"sent");
+      confirmation=(mode==="quoted"?"> ":"")+"CONFIRM "+offer.meeting_offer.options[0].code;
+      if(mode==="expired") await c.pool.query("UPDATE communication_jobs SET offer_until=now()-interval '1 minute' WHERE id=$1",[job.id]);
+      addMessage("in"+messages.length,false,sentId);
+      await sync(); await sync();
+      for(let i=0;i<4;i++) await runGoalStep(c);
+      const {rows}=await c.pool.query("SELECT status,error FROM workspace_goals WHERE request_id=$1",[job.id]);
+      assert.equal(rows.length,mode==="valid"?1:0);
+      if(rows.length) assert.equal(rows[0].status,"completed",rows[0].error);
+    }
+    assert.equal(booked.size,2);
+    assert.equal((await c.repos.scheduledCalls.listForAccount(accountId)).length,2);
+    console.log("Gmail offer → exact confirmation → automatic Calendar goal passed. Quoted, expired and replayed replies did not book.");
   } finally {global.fetch=original;c.google=previous;}
 };
