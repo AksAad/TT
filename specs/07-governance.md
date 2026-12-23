@@ -4,6 +4,8 @@
 
 Use a separate database and restricted runtime role per organization. Run the migration CLI with a provisioning role first. Read SELECT id FROM workspace_identity, set WORKSPACE_ID on the API, and use separate JWT_SECRET and ENCRYPTION_KEY values. The API checks identity before automatic migration and again when building its container. Mismatched deployments refuse startup. Production mode refuses demo seeding. Rotation of JWT_SECRET invalidates sign-in sessions. Back up the token-encryption key securely before any change. Changing it without migrating encrypted tokens requires reconnecting integrations.
 
+Use the one-time [initial administrator command](08-release.md#first-administrator) after migrating a new database. Grant the bootstrap process only the intended provisioning credentials and remove them before runtime.
+
 Migration 017 adds an audit TRUNCATE guard alongside UPDATE and DELETE guards. Administrators with schema privileges can change triggers. Keep schema ownership separate and retain independent backups.
 
 apps/api/release-check.cjs runs inside the disposable journey. It checked a mismatched workspace, read-only MCP catalogue, denied writes, member suspension, secret rotation, log exposure and immutable audit rows with the built API in production mode.

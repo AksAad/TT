@@ -16,10 +16,40 @@ An authorized scheduling command runs automatically by default. The local adapte
 
 Use `pnpm test` with a dedicated DATABASE_URL. For the desktop check, start the seeded local API with external providers disabled and set VERAKIS_TEST_EMAIL and VERAKIS_TEST_PASSWORD in the test shell. Run `pnpm test:desktop`. This creates a local conversation and uses a disposable Electron profile.
 
-The renderer runs under a custom protocol with a fixed loopback API, local fonts and restricted links. The current development build does not include signed installers or the Google authorization handoff. Windows uses a sandboxed preload and a fixed .NET Framework speech helper. Dictation begins after microphone consent and stops after one minute. Stop and edit the transcript before sending. Browser speech support depends on local platform settings.
+The renderer runs under a custom protocol with a fixed loopback API, local fonts and restricted links. Windows builds are unsigned. Google authorization opens in the system browser when configured. Windows uses a sandboxed preload and a fixed .NET Framework speech helper. Dictation begins after microphone consent and stops after one minute. Stop and edit the transcript before sending. Browser speech support depends on local platform settings.
 
 ## Workspace checks
 
-With an isolated test API and VERAKIS_DEMO_TEST=1, run node apps/desktop/workflows.test.cjs, node apps/desktop/workspace.test.cjs and on Windows node apps/desktop/voice.test.cjs. These create synthetic workflow and conversation history. The voice test uses synthesized input and briefly plays speech. Run node apps/api/demo-journey.cjs from the root with a loopback PostgreSQL URL and database creation privileges for an isolated decline, delegation and connector replay.
+With an isolated seeded API, providers disabled and VERAKIS_DEMO_TEST=1, run the following from the repository root. The desktop tests create synthetic workspace records. The Windows voice check uses synthetic input and briefly plays speech. The API journey needs a loopback PostgreSQL role with database creation privileges. It provisions and removes its own test database.
+
+```powershell
+$env:VERAKIS_DEMO_TEST = "1"
+$env:VERAKIS_COMM_TEST = "1"
+$env:VERAKIS_TEST_EMAIL = "admin@verakis.io"
+$env:VERAKIS_TEST_PASSWORD = "verakis-demo"
+pnpm.cmd -r test
+node apps/api/demo-journey.cjs
+pnpm.cmd test:desktop
+node apps/desktop/workflows.test.cjs
+node apps/desktop/workspace.test.cjs
+node apps/desktop/goals.test.cjs
+node apps/desktop/voice.test.cjs
+```
+
+Use the demo credentials only in a disposable environment. Disable both test flags after verification.
 
 In local mode, try “Create task for Acme Robotics: Check adoption due 2027-03-01”, “Draft outreach for Acme Robotics”, “What do you remember?” or “Brief me on Acme Robotics”.
+
+## Portable Windows x64 build
+
+After the initial build, run these commands from the repository root in PowerShell. Use an isolated seeded API on 127.0.0.1 port 4000 with providers and scheduler disabled for the smoke test.
+
+```powershell
+pnpm.cmd desktop:build
+pnpm.cmd package:win
+$env:VERAKIS_DEMO_TEST = "1"
+pnpm.cmd test:packaged
+Get-Content .\release\latest.txt
+```
+
+The ZIP and its SHA-256 file are in `release/`. The test verifies and extracts the latest local ZIP, launches twice in a disposable profile, simulates a disconnected login and checks that a risk conversation and trace survive restart. It creates one synthetic conversation in the demo database. For manual use, verify the checksum, extract the entire folder and launch `Verakis\Verakis.exe`. The unsigned desktop needs a separately running local API. See the [release and rollback guide](../../specs/08-release.md) for prerequisites, verification and deployment limits.

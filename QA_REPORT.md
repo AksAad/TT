@@ -1,5 +1,11 @@
 # Verakis functional QA
 
+## Windows release candidate
+
+First-run verification created an administrator on an empty disposable database, rejected a mismatched workspace and refused repeat provisioning. The subsequent isolated journey and production smoke passed.
+
+The extracted Windows x64 evaluation binary passed checksum and file validation, isolated startup, offline login retry, sign-in, risk tool execution, history and trace persistence after restart, Approvals navigation and sign-out. Built desktop tests covered all nine reports, task and workflow changes, duplicate requests, account navigation, contact suppression, crew details, tools and goals. Renderer error collection was empty. The local preview returned HTTP 200 and API health returned ok. Verification used the same workstation, local rules and test-only Google adapters.
+
 ## Deployment isolation
 
 Production mode was exercised locally on a disposable PostgreSQL database. A foreign workspace refused startup, read-only discovery excluded writes, a viewer could not create goals, disabling a member invalidated their session and rotating the JWT secret invalidated prior tokens. Captured logs excluded the tested credentials. Audit updates were rejected and the TRUNCATE guard was present. All 250 package tests passed after these changes.

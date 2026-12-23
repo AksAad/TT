@@ -9,3 +9,9 @@ Read SESSION_CONTEXT.md, COMPLETE_PRODUCT_SHEET.md, FUTURE_UPDATES.md and the re
 - Run pnpm migrate, pnpm seed only for a disposable database, then pnpm dev:api and pnpm dev:desktop in separate shells. Verify http://127.0.0.1:4000/health. A built web preview may run on http://127.0.0.1:3100.
 - Run pnpm -r test and the integration commands in the desktop README. Verify workflows in the rendered desktop, review errors, then update specs, QA_REPORT.md, ISSUE_REGISTER.md and the three root registers. Commit focused, tested changes. Push only when authorized.
 - Migration files are append-only. Recheck authorization at execution time. Preserve automatic actions within policy. Test external writes exclusively against isolated adapters unless explicitly authorized.
+
+## Verification map
+
+- The runtime roster and goal catalogue live in apps/api/src/agents/goals.ts. Keep the registry, scoped tools, MCP schema and desktop directory consistent. See specs/03-crews.md and specs/03-mcp.md.
+- Set VERAKIS_COMM_TEST=1 on a migrated, disposable loopback database for the SQL communication fixture. With VERAKIS_DEMO_TEST=1, node apps/api/demo-journey.cjs creates a second temporary database, tests the agents and production configuration, then drops only that generated database.
+- Run node apps/desktop/goals.test.cjs alongside the other desktop checks. Rebuild before pnpm.cmd package:win. Run pnpm.cmd test:packaged and use release/latest.txt to find the verified local ZIP. Keep generated archives out of Git.

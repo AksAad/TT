@@ -1,0 +1,90 @@
+// Package only a prebuilt Windows renderer and desktop runtime. No compiler or API at launch.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const { createHash, randomUUID } = require("node:crypto");
+const { execFileSync } = require("node:child_process");
+const root = path.resolve(__dirname, "../..");
+const { version, devDependencies } = require("../../package.json");
+const web = path.join(root, "apps/web");
+const dist = path.join(web, "dist");
+const runtime = path.dirname(require("electron"));
+const release = path.join(root, "release");
+const tar = path.join(process.env.SystemRoot, "System32/tar.exe");
+
+assert.equal(process.platform, "win32", "Run on Windows with the pinned Electron dependency.");
+assert.equal(process.arch, "x64", "Use x64 Node and Electron.");
+assert.match(version, /^\d+\.\d+\.\d+$/);
+assert.equal(fs.readFileSync(path.join(runtime, "version"), "utf8").trim(), devDependencies.electron);
+assert.ok(fs.statSync(path.join(__dirname, "build/Voice.exe")).mtimeMs >=
+  fs.statSync(path.join(__dirname, "Voice.cs")).mtimeMs, "Rebuild voice with pnpm desktop:build.");
+
+const runtimeFiles = [
+  "chrome_100_percent.pak", "chrome_200_percent.pak", "d3dcompiler_47.dll",
+  "dxcompiler.dll", "electron_wer.dll", "ffmpeg.dll", "icudtl.dat",
+  "LICENSE", "LICENSES.chromium.html", "resources.pak", "snapshot_blob.bin",
+  "v8_context_snapshot.bin", "version", "vk_swiftshader.dll", "vk_swiftshader_icd.json",
+  "vulkan-1.dll",
+];
+const knownSecrets = Object.entries(process.env)
+  .filter(([name, value]) => /(?:_SECRET|_TOKEN|_PASSWORD|_API_KEY|DATABASE_URL)$/.test(name) && value.length >= 12)
+  .map(([, value]) => value);
+
+function copy(source, target) {
+  assert.ok(fs.lstatSync(source).isFile() && fs.statSync(source).size > 0, "Expected a regular non-empty file " + source);
+  if (/\.(?:c?js|html|css|svg|webmanifest)$/.test(source) && !source.startsWith(runtime + path.sep)) {
+    const content = fs.readFileSync(source, "utf8");
+    assert.ok(!/verakis-demo|admin@verakis\.io|-----BEGIN [A-Z ]*PRIVATE KEY-----|postgres(?:ql)?:\/\/\S+:\S+@|sk-(?:proj-|or-)?[a-zA-Z0-9_-]{24,}/.test(content)
+      && !knownSecrets.some(value => content.includes(value)), "Potential credential in " + source);
+  }
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL);
+}
+
+function assemble(dir) {
+  const app = path.join(dir, "resources/app");
+  copy(path.join(runtime, "electron.exe"), path.join(dir, "Verakis.exe"));
+  for (const name of runtimeFiles) copy(path.join(runtime, name), path.join(dir, name));
+  for (const name of fs.readdirSync(path.join(runtime, "locales"))) {
+    assert.match(name, /^[\w-]+\.pak$/);
+    copy(path.join(runtime, "locales", name), path.join(dir, "locales", name));
+  }
+  for (const name of ["main.cjs", "voice.cjs", "preload.cjs", "verakis.png", "build/Voice.exe"]) {
+    copy(path.join(__dirname, name), path.join(app, "desktop", name));
+  }
+  fs.writeFileSync(path.join(app, "package.json"), JSON.stringify({
+    name: "verakis", productName: "Verakis", version, main: "desktop/main.cjs",
+  }, null, 2));
+  copy(path.join(web, "node_modules/@fontsource-variable/geist/LICENSE"), path.join(dir, "LICENSE.geist.txt"));
+  copy(path.join(dist, "index.html"), path.join(app, "web/dist/index.html"));
+  const assets = fs.readdirSync(path.join(dist, "assets"));
+  for (const name of assets) {
+    assert.match(name, /^(?:verakis\.svg|app\.webmanifest|geist-[\w-]+\.woff2|[\w.-]+-[\w-]{8,}\.(?:css|js))$/);
+    copy(path.join(dist, "assets", name), path.join(app, "web/dist/assets", name));
+  }
+  const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+  for (const [, asset] of html.matchAll(/(?:src|href)="\/assets\/([^"]+)"/g)) {
+    assert.ok(assets.includes(asset), "Missing renderer asset " + asset);
+  }
+  assert.ok(assets.some(name => name.endsWith(".js") && html.includes("/assets/" + name)));
+  console.log("Bundled Electron", devDependencies.electron, "with", assets.join(", "));
+}
+
+const staging = fs.mkdtempSync(path.join(os.tmpdir(), "verakis-package-"));
+try {
+  assemble(path.join(staging, "Verakis"));
+  fs.mkdirSync(release, { recursive: true });
+  const name = "Verakis-" + version + "-win32-x64-" + randomUUID().slice(0, 8) + ".zip";
+  const archive = path.join(release, name);
+  assert.ok(!fs.existsSync(archive));
+  execFileSync(tar, ["-a", "-cf", archive, "-C", staging, "Verakis"], { windowsHide: true });
+  const digest = createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
+  fs.writeFileSync(archive + ".sha256", digest + "  " + name + "\n", { flag: "wx" });
+  fs.writeFileSync(path.join(release, "latest.txt"), name + "\n");
+  console.log("Unsigned Windows x64 portable ZIP", archive, "\nSHA-256", digest);
+} finally {
+  if (path.dirname(staging) === path.resolve(os.tmpdir()) && path.basename(staging).startsWith("verakis-package-")) {
+    fs.rmSync(staging, { recursive: true, force: true, maxRetries: 4 });
+  }
+}

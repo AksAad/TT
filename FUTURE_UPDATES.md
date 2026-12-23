@@ -1,5 +1,14 @@
 # Future updates
 
+## Remaining release work
+
+1. Validate a designated mailbox, calendar permissions, token revocation, real model configuration and an approved read-only MCP service. Never point isolated test commands at those accounts.
+2. Sign the Windows distribution with the publisher certificate. Exercise clean-machine setup, upgrade and restore from backups under the intended database roles.
+3. Verify microphone hardware, screen-reader navigation, display scaling and sustained large-portfolio load. Local tests include 201 accounts, synthetic speech, offline retry and a packaged restart.
+4. Check representative CRM, usage and support mappings and reconcile observed business outcomes before publishing attribution claims.
+
+Earlier milestone notes below describe issues encountered during recovery. Use the current product table and tests for capability status.
+
 Memory retrieval is lexical and limited to the active notes returned by the repository. Evaluate multilingual recall on representative data before selecting an additional embedding provider.
 
 Check mailbox-specific quoting, sharing permissions and delivery behavior with a designated tenant before rollout. Ambiguous replies stay unbooked. Review the recorded thread and offer new times when needed.

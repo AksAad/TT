@@ -187,6 +187,19 @@ async function exercise(c) {
     url.pathname="/"+db;
     Object.assign(process.env,{DATABASE_URL:url.href,SCHEDULER_ENABLED:"false",AI_PROVIDER:"deterministic",
       GOOGLE_CLIENT_ID:"",GOOGLE_CLIENT_SECRET:"",OPENROUTER_API_KEY:"",ANTHROPIC_API_KEY:"",GEMINI_API_KEY:""});
+    execFileSync(process.execPath,["dist/db/migrate.js"],{cwd:__dirname,windowsHide:true,stdio:["ignore","ignore","inherit"]});
+    const bootstrap=require("./bootstrap-admin.cjs");
+    const dbPool=new Pool({connectionString:url.href});
+    try {
+      const identity=(await dbPool.query("SELECT id FROM workspace_identity")).rows[0].id;
+      const options={DATABASE_URL:url.href,WORKSPACE_ID:identity,VERAKIS_ADMIN_NAME:"Workspace owner",
+        VERAKIS_ADMIN_EMAIL:"owner@example.test",VERAKIS_ADMIN_PASSWORD:randomUUID()};
+      await assert.rejects(bootstrap({...options,WORKSPACE_ID:randomUUID()}),/mismatch/);
+      await bootstrap(options);
+      await assert.rejects(bootstrap(options),/already initialized/);
+      assert.equal((await dbPool.query("SELECT 1 FROM users WHERE role='admin'")).rowCount,1);
+      console.log("Empty-database bootstrap, workspace pin and repeat prevention passed");
+    } finally {await dbPool.end()}
     execFileSync(process.execPath,["dist/seed.js"],{cwd:__dirname,windowsHide:true,stdio:["ignore","ignore","inherit"]});
     const c=await buildContainer(loadConfig());
     try {

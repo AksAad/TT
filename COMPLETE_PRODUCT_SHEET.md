@@ -1,5 +1,9 @@
 # Verakis product and delivery register
 
+## Release scope
+
+The capability table reflects the local Windows candidate. Historical notes below it record earlier recovery checkpoints. The portable ZIP runs against a separately configured API and PostgreSQL. Authorization, monitoring and live delivery depend on the workspace configuration. The development environment uses local rules and isolated providers. No external provider acceptance is implied.
+
 Memory search uses local sparse TF-IDF embeddings and cosine similarity. The model receives relevant notes and preferences as untrusted context. Approval rules are evaluated separately.
 
 Integrated recovery supports risk detection, internal drafts, authorized Gmail replies with meeting options, customer confirmation, automatic booking within policy, a private meeting brief and a follow-up task. Verified with isolated adapters.

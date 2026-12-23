@@ -17,7 +17,9 @@
     "desktop:build": "node apps/desktop/build-voice.cjs && pnpm --filter @verakis/web run build",
     "desktop": "electron apps/desktop/main.cjs",
     "dev:desktop": "pnpm desktop:build && pnpm desktop",
-    "test:desktop": "node apps/desktop/smoke.cjs"
+    "test:desktop": "node apps/desktop/smoke.cjs",
+    "package:win": "node apps/desktop/package.cjs",
+    "test:packaged": "node apps/desktop/packaged-smoke.cjs"
   },
   "devDependencies": {
     "electron": "45.8.2",

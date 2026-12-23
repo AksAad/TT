@@ -1,5 +1,14 @@
 # Verakis session context
 
+## Current handoff · Windows evaluation build
+
+Branch `codex/verakis-desktop`. This section supersedes earlier progress snapshots. Begin with AGENTS.md, the capability table in COMPLETE_PRODUCT_SHEET.md and [release instructions](specs/08-release.md). The API, PostgreSQL, connectors and scheduler run outside the packaged renderer. Use the pinned pnpm and run the compiled API against the correct database. Workspaces require migrations through 018. Site-specific credentials stay out of Git.
+
+- Local development uses the API on 127.0.0.1 port 4000. A separate browser preview is available on port 3100. Start the desktop with `pnpm.cmd desktop` after the build.
+- The latest local ZIP and digest are referenced by release/latest.txt. The binary stays local. Rebuild it from the tracked scripts on a fresh checkout.
+- Verification covers 10 crews, 15 registered agents, three durable goals, 11 local manager MCP tools, account health and outcomes, inbox and calendar adapters, access boundaries, synthetic voice input and packaged restart. The production-mode tests use a temporary database and local services.
+- Still outstanding are real provider acceptance, physical microphone testing, distribution signing, clean-machine validation and deployment-specific performance and accessibility checks. See FUTURE_UPDATES.md. Earlier unsuccessful Save Playbook events are historical and retained.
+
 ## Governance verification
 
 Use the migration CLI to provision a fresh database before pinning its workspace identity. Never run the demo seeder on an organization database. The production-mode smoke runs inside the disposable journey and uses generated keys. See specs/07-governance.md.
