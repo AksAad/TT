@@ -83,7 +83,7 @@ export function Layout() {
   }, [sidebarCollapsed, setSidebarCollapsed]);
 
   return (
-    <div className={`app-shell${pathname === "/dashboard" ? "" : " neutral"}${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+    <div className={`app-shell neutral${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <aside className="sidebar material-nav">
         <div className="brand">
           {!sidebarCollapsed && <VerakisMark />}

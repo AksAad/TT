@@ -1,5 +1,9 @@
 # Verakis product and delivery register
 
+## Workspace navigation
+
+Dashboard uses the shared neutral palette. Health bands open matching accounts. Account pages show current and previous signal values, meeting details and a compact outcomes preview with a link to the full log. Agents separates Crews, Background agents, Recent runs and Delegations. Settings separates Organization, Health weights, Risk & churn and Connections.
+
 ## Release scope
 
 The capability table reflects the local Windows candidate. Historical notes below it record earlier recovery checkpoints. The portable ZIP runs against a separately configured API and PostgreSQL. Authorization, monitoring and live delivery depend on the workspace configuration. The development environment uses local rules and isolated providers. No external provider acceptance is implied.

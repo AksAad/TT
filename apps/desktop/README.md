@@ -1,5 +1,7 @@
 # Verakis desktop development
 
+The goals test reads existing stakeholders by default. Set `VERAKIS_TEST_CREATE_CONTACT=1` only on a disposable fixture to add a synthetic contact and test suppression. The workspace test compares Dashboard and Reports colors and exercises outside-click dismissal.
+
 The desktop app uses the recovered React renderer and Fastify API. Run the following from the repository root in PowerShell with the pinned pnpm version. Use a dedicated empty PostgreSQL database that supports pgcrypto. The Fastify entry runs pending migrations on startup.
 
 1. Install dependencies and build with `pnpm install --frozen-lockfile` and `pnpm run build`.

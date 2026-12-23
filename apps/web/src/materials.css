@@ -1,11 +1,8 @@
 /* Material primitives. Keep filters off scrolling content and dense tables. */
 :root {
-  --canvas:
-    radial-gradient(ellipse at 2% 8%, #d6e7ff, transparent 49%),
-    radial-gradient(ellipse at 92% 103%, #d8efed, transparent 50%),
-    var(--bg);
+  --canvas:linear-gradient(145deg,#e5e6e8,#f7f7f8 55%,#e9eaeb);
   --edge: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(255 255 255 / 65%);
-  --glass-line: 1px solid rgb(82 118 160 / 16%);
+  --glass-line: 1px solid #20212416;
   --blur-nav: 16px;
   --blur-float: 12px;
   --r-md: 8px;
@@ -247,7 +244,6 @@
 .portfolio { font-size:.875rem; line-height:1.5; margin-block:16px 26px; }
 .portfolio summary { cursor:pointer; padding:8px 0; }
 .portfolio .op-editor label::first-letter { text-transform:uppercase; }
-.portfolio progress { display:block; width:120px; max-width:100%; height:6px; accent-color:var(--fg); }
 .portfolio td small,.crews small { display:block; font-size:.76rem; color:var(--fg-muted); font-weight:400; margin-bottom:4px; }
 .portfolio .btn[aria-pressed=true] { background:#252628; color:white; }
 .portfolio table { border-collapse:collapse; width:100%; text-align:left; font-size:.8125rem; }
@@ -260,11 +256,10 @@
 .crews p { margin:4px 0 12px; }
 .crews summary strong { text-transform:capitalize; font-weight:550; }
 
-.app-shell.neutral {
-  --canvas:linear-gradient(145deg,#e5e6e8,#f7f7f8 55%,#e9eaeb);
-  --fg:#191a1b; --fg-muted:#585b60; --accent:#191a1b; --accent-soft:#efeff0;
-  --accent-hover:#343639; --border:#dcdedf; --glass-line:1px solid #20212416;
-}
+details:not(.intel-disclosure)>summary { list-style:none; cursor:pointer; }
+details:not(.intel-disclosure)>summary::-webkit-details-marker { display:none; }
+details:not(.intel-disclosure)>summary::before { content:"+"; display:inline-block; width:1.25em; transform:none; }
+details[open]:not(.intel-disclosure)>summary::before { content:"−"; }
 .neutral .material-nav { background:rgb(250 250 251 / 70%); }
 .neutral .verakion-main-col > .tabs,.neutral .conversation-sidebar-new,.neutral .suggestion:hover { background:#eeeeef; }
 .neutral .suggestion:hover,.neutral .verakion-input:focus-within { border-color:#707173; box-shadow:0 0 0 3px #2525250e; }

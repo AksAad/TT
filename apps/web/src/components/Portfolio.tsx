@@ -71,15 +71,14 @@ export function Portfolio({report=false}:{report?:boolean}) {
   const summary=[
     rows.length+" accounts represent "+formatCurrency(gross(rows))+" monthly recurring revenue. "+exposed.length+" have elevated risk.",
     "Average health is "+average+"/100 across "+scored.length+" scored accounts. Health uses available weighted signals over 90 days.",
-    exposed.length+" elevated accounts, including "+rows.filter(a=>(a.score??0)>70).length+" critical. Bars show risk out of 100.",
-    formatCurrency(gross(exposed))+" gross MRR exposed. Bars compare account revenue, without weighting by probability.",
+    exposed.length+" elevated accounts, including "+rows.filter(a=>(a.score??0)>70).length+" critical. Risk is scored out of 100.",
+    formatCurrency(gross(exposed))+" gross MRR exposed, without weighting by probability.",
     upcoming.length+" renewals over the next 90 days represent "+formatCurrency(gross(upcoming))+" MRR.",
     rows.filter(declining).length+" accounts have fewer sessions than their previous observation. "+measured.length+" have session data.",
   ];
   const members=[rows,scored,exposed,exposed,upcoming,measured][index] ?? [];
   const list=drill==="risk" ? members.filter(risk) : drill==="decline" ? members.filter(declining) : members;
   const amount=(a:Member)=>index===1 ? a.health! : index===2 ? a.score! : index===5 ? a.sessions! : a.mrr;
-  const max=[1,2].includes(index) ? 100 : Math.max(1,...members.map(amount));
   const runs=data.agents.filter(r=>inRange(formatDate(r.startedAt),f));
   const outcomes=data.outcomes.filter(r=>inRange(formatDate(r.createdAt),f) && (index!==8 || r.kind==="recovery"));
   const comparable=outcomes.filter(r=>r.baseline!=null && r.subsequent!=null && r.status==="completed");
@@ -122,7 +121,8 @@ export function Portfolio({report=false}:{report?:boolean}) {
         comparable.filter(r=>r.subsequent!<r.baseline!).length+" improved of "+comparable.length+" completed recoveries with paired scores"}</h3>
       <p>Compare the last risk score at launch with the latest score afterward. A change alone cannot establish causation. <Link to="/?view=workflows">Open workflows</Link></p>
       {outcomes.map(r=><div className="op-row" key={r.id}><Link to={"/accounts/"+r.accountId}>{accounts.find(a=>a.id===r.accountId)?.name}</Link>
-        <span>{r.kind} · {r.status} · {formatDate(r.createdAt)}</span><progress value={r.done} max={r.total || 2}/> {r.baseline ?? "—"} → {r.subsequent ?? "Awaiting score"}</div>)}
+        <span>{r.kind} · {r.status} · {formatDate(r.createdAt)}</span><span>{r.done} of {r.total} tasks done</span>
+        <span>Risk {r.baseline ?? "—"} to {r.subsequent ?? "Awaiting score"}</span></div>)}
       {!outcomes.length && <p>No matching workflows.</p>}
     </> : <>
       <p>{report ? summary[index] : "Healthy ≥ 75. Risk is separate and includes amber and critical accounts. High MRR ≥ $10K · Renewals within 90 days · Low engagement < 30 sessions."}</p>
@@ -131,7 +131,7 @@ export function Portfolio({report=false}:{report?:boolean}) {
         <strong>{formatCurrency(gross(list))} MRR</strong></div>
       <div className="table-wrap"><table><thead><tr><th>Account</th><th>Health</th><th>Risk</th><th>MRR</th><th>Sessions</th><th>Renewal</th><th>Owner</th></tr></thead>
         <tbody>{[...list].sort((a,b)=>index===4 ? String(a.renewal).localeCompare(String(b.renewal)) : amount(b)-amount(a)).map(a=><tr key={a.id}>
-          <td><Link to={"/accounts/"+a.id}>{a.name}</Link><small>{a.factor}</small><progress max={max} value={amount(a)} aria-label={reports[index]}/></td>
+          <td><Link to={"/accounts/"+a.id}>{a.name}</Link><small>{a.factor}</small></td>
           <td>{a.health ?? "—"}</td><td style={{color:a.score==null ? undefined : riskColor(riskCategory(a.score))}}>{a.score ?? "—"}</td>
           <td>{formatCurrency(a.mrr)}</td><td>{a.previous==null ? "" : Math.round(a.previous)+" → "}{a.sessions==null ? "—" : Math.round(a.sessions)}</td>
           <td>{a.renewal ?? "—"}</td><td>{a.owner ?? "Unassigned"}</td>

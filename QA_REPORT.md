@@ -1,5 +1,11 @@
 # Verakis functional QA
 
+## Shared workspace palette and account details · 2026-12-23
+
+253 tests passed across nine packages with the SQL communication fixture enabled. Full build, disposable API journey, Electron smoke, workflows, workspace, goals and voice checks passed. Electron verified the shared Dashboard and Reports theme, full-row hover, outside dismissal, 15 agents, health settings, populated call and signal tables and focus and scrolling to Logs. Reviewed 960 × 640 captures. Existing demo contacts were used without adding a suppression fixture. No live provider writes were tested.
+
+The packaged smoke test passed including restart and trace persistence. Unsigned Windows x64 `Verakis-1.0.0-win32-x64-4c0ba629.zip` SHA-256 `9b8c384702a5882630d790cbb262892d744a38e76e69e087030800f2d127bbd9`. Earlier results below are historical.
+
 ## Windows release candidate
 
 First-run verification created an administrator on an empty disposable database, rejected a mismatched workspace and refused repeat provisioning. The subsequent isolated journey and production smoke passed.

@@ -1,6 +1,8 @@
 import { portfolio } from "../components/Operations";
 import { useAuth } from "../auth/AuthContext";
 import { Crews } from "../components/Crews";
+import { Link, useSearchParams } from "react-router-dom";
+import "./agents.css";
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { AgentRun } from "../api/types";
@@ -37,7 +39,7 @@ function displayStatus(status: string | null | undefined): string {
 
 /**
  * Translate a raw agent error string into something a non-engineer can act on.
- * The raw text is preserved behind a disclosure so support can still see it.
+ * Preserve technical information in the run output for support.
  */
 function friendlyError(raw: string | null | undefined): { headline: string; detail: string } | null {
   if (!raw) return null;
@@ -74,7 +76,7 @@ function friendlyError(raw: string | null | undefined): { headline: string; deta
     };
   }
   return {
-    headline: "The agent failed. See details for the raw error.",
+    headline: "The agent failed. Check the run output.",
     detail: text,
   };
 }
@@ -83,13 +85,10 @@ function AgentErrorPanel({ error }: { error: string }) {
   const f = friendlyError(error);
   if (!f) return null;
   return (
-    <details className="error-panel" style={{ marginTop: 8 }}>
-      <summary style={{ cursor: "pointer", listStyle: "none" }}>
-        <span className="error-title" style={{ display: "inline" }}>{f.headline}</span>
-        <span className="faint" style={{ fontSize: 11, marginLeft: 8 }}>Show technical details</span>
-      </summary>
+    <div className="error-panel" role="alert">
+      <p className="error-title">{f.headline}</p>
       <pre className="json" style={{ marginTop: 8 }}>{f.detail}</pre>
-    </details>
+    </div>
   );
 }
 
@@ -99,7 +98,16 @@ function InlineAgentError({ error }: { error: string }) {
   return <div className="muted" style={{ color: "var(--risk-red)", fontSize: 12 }}>{f.headline}</div>;
 }
 
+const sections = [
+  ["crews", "Crews", "Choose an agent to see its responsibilities, tools and recent activity."],
+  ["background", "Background agents", "Check schedules and event triggers, or start an eligible run."],
+  ["runs", "Recent runs", "Review the latest 20 background runs and their results."],
+  ["delegations", "Delegations", "See which specialists and tools Verakion used for each request."],
+] as const;
+
 export function AgentsPage() {
+  const [params, setParams] = useSearchParams();
+  const [section, title, description] = sections.find(([key]) => key === params.get("section")) ?? sections[0];
   const agents = useQuery(() => api.getAgents(), []);
   const runs = useQuery(() => api.getAgentRuns(), []);
   const [runningId, setRunningId] = useState<string | null>(null);
@@ -148,16 +156,39 @@ export function AgentsPage() {
   }, [openRunId, liveRun?.status]);
 
   return (
-    <div>
-      <h1 className="page-title">Agents</h1>
-      <p className="page-sub">Inspect team responsibilities and recorded activity. Select an agent to see its tools and recent runs.</p>
-      {agents.data && <Crews agents={agents.data.items} runs={runs.data?.items ?? []} />}
+    <div className="agents-page">
+      <header className="agent-heading">
+        <h1 className="page-title">Agents</h1>
+        <nav aria-label="Related work">
+          <Link to="/?view=goals">Goals</Link>
+          <Link to="/?view=tasks">Tasks</Link>
+          <Link to="/?view=approvals">Approvals</Link>
+        </nav>
+      </header>
+      <div className="tabs" role="group" aria-label="Agent sections">
+        {sections.map(([key, label]) => <button key={key} type="button" aria-pressed={section === key}
+          className={section === key ? "active" : ""} onClick={() => setParams({ section: key })}>{label}</button>)}
+      </div>
+      <div className="agent-heading">
+        <div><h2>{title}</h2><p className="muted">{description}</p></div>
+        {section === "background" && <Link to="/settings?section=risk">Risk settings</Link>}
+        {section === "runs" && <button className="btn sm" disabled={runs.loading} onClick={runs.refetch}>Refresh runs</button>}
+        {section === "delegations" && <Link to="/?view=tools">Available tools</Link>}
+      </div>
 
+      {section !== "delegations" && section !== "runs" && <>
       {agents.error != null && <ErrorPanel error={agents.error} onRetry={agents.refetch} />}
-      {runAgent.error != null && <ErrorPanel error={runAgent.error} />}
       {agents.loading && <Loading label="Loading agents…" />}
       {agents.data && agents.data.items.length === 0 && <Empty label="No agents registered." />}
+      </>}
+      {section !== "delegations" && runs.error != null && <ErrorPanel error={runs.error} onRetry={runs.refetch} />}
+      {((section === "crews" && agents.data) || section === "delegations") &&
+        <Crews view={section} agents={agents.data?.items ?? []} runs={runs.data?.items ?? []}
+          refresh={() => { agents.refetch(); runs.refetch(); }} />}
 
+      {section === "background" && <>
+      {runAgent.error != null && <ErrorPanel error={runAgent.error} />}
+      {!canRun && <p className="muted">Manual runs require manager access.</p>}
       {liveRun && (
         <div className="panel">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
@@ -267,7 +298,7 @@ export function AgentsPage() {
                     </td>
                     <td>
                       {recovery && canRun && <div className="op-row">
-                        <select aria-label="Save playbook account" value={accountId} disabled={isRunning} onChange={e=>choose(e.target.value)}>
+                        <select className="select" aria-label="Save playbook account" value={accountId} disabled={isRunning} onChange={e=>choose(e.target.value)}>
                           <option value="">Select account</option>
                           {accounts.data?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
@@ -276,7 +307,7 @@ export function AgentsPage() {
                       <button
                         type="button"
                         className="btn sm"
-                        disabled={!canRun || isRunning || isEventDriven || (recovery && !accountId)}
+                        disabled={!canRun || runningId !== null || isRunning || isEventDriven || (recovery && !accountId)}
                         title={isEventDriven ? `Event-driven. Runs automatically on: ${a.subscribesTo.join(", ")}` : undefined}
                         onClick={() => onRun(a.id)}
                       >
@@ -291,8 +322,8 @@ export function AgentsPage() {
         </div>
       )}
 
-      <h2 className="section-label">Recent Runs</h2>
-      {runs.error != null && <ErrorPanel error={runs.error} onRetry={runs.refetch} />}
+      </>}
+      {section === "runs" && <>
       {runs.loading && <Loading label="Loading runs…" />}
       {runs.data && runs.data.items.length === 0 && <Empty label="No agent runs yet." />}
       {runs.data && runs.data.items.length > 0 && (
@@ -322,6 +353,7 @@ export function AgentsPage() {
           </table>
         </div>
       )}
+      </>}
     </div>
   );
 }

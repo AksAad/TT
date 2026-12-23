@@ -20,16 +20,16 @@ function localTime(iso:string) {
   return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
 
-export function Communication({accountId}:{accountId:string}) {
+export function Communication({accountId,onCallsChanged}:{accountId:string;onCallsChanged?:()=>void}) {
   const [open,setOpen]=useState(false);
   if(useAuth().user?.role==="readonly") return null;
   return <details className="panel" onToggle={e=>setOpen(e.currentTarget.open)} style={{marginTop:16}}>
     <summary style={{cursor:"pointer",fontWeight:600}}>Communication and meetings</summary>
-    {open && <AccountCommunication key={accountId} id={accountId}/>}
+    {open && <AccountCommunication key={accountId} id={accountId} onCallsChanged={onCallsChanged}/>}
   </details>;
 }
 
-export function AccountCommunication({id}:{id:string}) {
+export function AccountCommunication({id,onCallsChanged}:{id:string;onCallsChanged?:()=>void}) {
   const path="/api/v1/accounts/"+id+"/communication";
   const {data,error,refetch,loading}=useQuery(()=>request<Snapshot>(path));
   const [email,choose]=useState("");
@@ -140,6 +140,7 @@ export function AccountCommunication({id}:{id:string}) {
         const r=await request<{provider:string}>("/api/v1/accounts/"+id+"/schedule-call",{method:"POST",body:{
           ...slot,provider:"google",attendees:[email],agenda:"Review customer goals and next steps"
         }});
+        onCallsChanged?.();
         setSlots([]);return r.provider==="google"?"Meeting booked and follow-up created.":"Google disconnected. No booking made.";
       })}>Book {new Date(slot.startTime).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"})}</button>)}
       {data.calls.map(call=><article key={call.id}>
@@ -148,10 +149,11 @@ export function AccountCommunication({id}:{id:string}) {
         <button className="btn sm" disabled={busy || !from} onClick={()=>void act(async()=>{
           const start=new Date(from);
           await post("/calls/"+call.id,{action:"move",startTime:start.toISOString(),endTime:new Date(+start+1800000).toISOString()});
+          onCallsChanged?.();
           setSlots([]);setEvents([]);return "Rescheduled.";
         })}>Move to selected start (30 min)</button>
         <button className="btn ghost sm" disabled={busy} onClick={()=>void act(async()=>{
-          await post("/calls/"+call.id,{action:"cancel"});setEvents([]);return "Meeting canceled.";
+          await post("/calls/"+call.id,{action:"cancel"});onCallsChanged?.();setEvents([]);return "Meeting canceled.";
         })}>Cancel meeting</button>
       </article>)}
     </>}

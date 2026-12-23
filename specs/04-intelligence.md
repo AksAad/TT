@@ -1,5 +1,7 @@
 # Account intelligence and segments
 
+Signals show the latest and preceding measurements per type. Missing history stays unavailable and zero remains a measurement. The preview shows recent outcomes. **Show more** focuses the full log at the bottom of the account page.
+
 ## Phase 4 implementation
 
 Apply migrations through `014_intelligence.sql` in the workspace database. The API uses the signed-in workspace and accepts no tenant selector. Open **Accounts** to search by name, sort by risk, name or MRR and filter by risk category. Open an account for signals, drivers, confidence, renewal, stakeholders, current owner and recent events. The dashboard links to members of each health band. Reports and segments use the same model.
@@ -20,7 +22,7 @@ Apply migrations through `014_intelligence.sql` in the workspace database. The A
 
 Use each signal's latest observation at or before the cutoff, up to 90 days old. Ties use ingestion time and ID. Missing, stale or nonfinite values contribute no weight. Coverage sums the included weights. Divide the weighted sum by coverage and round once. Zero coverage gives an unmeasured score. For example, a CSAT of 5 alone produces health 100 with 15% coverage. The sample lacks billing observations. A missing billing signal says nothing about payment status.
 
-The five weekly points cover the last 28 days using the current weights at each cutoff. An admin can change integer weights in **Dashboard → Portfolio health → Health weights**. They must sum to 100. Saving creates a new version and audit entry atomically. Concurrent edits must refresh and reapply after a conflict. This recalculates displayed health and historical comparisons on the next read. Existing risk scores remain unchanged.
+The five weekly points cover the last 28 days using the current weights at each cutoff. An admin can change integer weights in **Settings → Health weights**. They must sum to 100. Saving creates a new version and audit entry atomically. Concurrent edits must refresh and reapply after a conflict. This recalculates displayed health and historical comparisons on the next read. Existing risk scores remain unchanged.
 
 ## API and access
 

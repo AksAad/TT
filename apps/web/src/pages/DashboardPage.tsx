@@ -149,7 +149,7 @@ export function DashboardPage() {
 
       {/* Revenue-first metric tiles: MRR exposed is the hero, then renewal
           risk, pending approvals, at-risk accounts. */}
-      <div className="tile-strip">
+      <div className="tile-strip dashboard-metrics">
         <div className="tile tile-hero">
           <div className="tile-label">MRR exposed</div>
           <div className="tile-value">
@@ -322,10 +322,8 @@ function BriefingRow({
     <div className="briefing-row">
       <button type="button" className="briefing-head" onClick={onToggle} aria-expanded={expanded}>
         <span style={{ fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
-          <span aria-hidden="true" style={{ color: "var(--fg-subtle)" }}>
-            {expanded ? "▾" : "▸"}
-          </span>
           {account.name}
+          <span className="briefing-toggle" aria-hidden="true">{expanded ? "−" : "+"}</span>
         </span>
         <span>
           <RiskBadge score={riskScore.score} category={riskScore.category} />

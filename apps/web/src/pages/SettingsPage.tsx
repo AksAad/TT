@@ -1,4 +1,7 @@
 import { Membership } from "../components/Membership";
+import { HealthWeightsSettings } from "../components/Intelligence";
+import { Link, useSearchParams } from "react-router-dom";
+import "./settings.css";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, api } from "../api/client";
 import type { ChurnDefinition } from "../api/types";
@@ -9,6 +12,12 @@ import { useMutation, useQuery } from "../hooks/useQuery";
 import { formatDateTime } from "../lib/format";
 
 export function SettingsPage() {
+  const [params,setParams]=useSearchParams();
+  const admin=useAuth().user?.role==="admin";
+  const sections=[["organization","Organization"],["health","Health weights"],["risk","Risk & churn"],["connections","Connections"]]
+    .filter(([key])=>admin || key!=="health");
+  const section=params.has("google")||params.has("google_error")?"connections":
+    sections.find(([id])=>id===params.get("section"))?.[0] ?? "organization";
   const { data, loading, error, refetch } = useQuery(() => api.getSettings(), []);
   const [outreachThreshold, setOutreachThreshold] = useState("");
   const [criticalThreshold, setCriticalThreshold] = useState("");
@@ -38,10 +47,15 @@ export function SettingsPage() {
   }
 
   return (
-    <div>
+    <div className="settings-page">
       <h1 className="page-title">Settings</h1>
-      <p className="page-sub">Organization, access, risk thresholds and provider settings.</p>
-      <Membership/>
+      <p className="page-sub">Manage workspace access, scoring rules and connected services.</p>
+      <nav className="settings-nav" aria-label="Settings sections">
+        {sections.map(([id,name])=><button key={id} type="button" aria-pressed={section===id}
+          onClick={()=>setParams({section:id})}>{name}</button>)}
+      </nav>
+      {section==="organization" && <Membership/>}
+      {section==="health" && <HealthWeightsSettings/>}
 
       {error != null && (
         <div className="error-panel">
@@ -60,14 +74,17 @@ export function SettingsPage() {
       )}
       {loading && <Loading label="Loading settings…" />}
 
-      <GoogleConnectPanel />
+      {section==="connections" && <GoogleConnectPanel />}
 
       {data && (
         <>
-          <div className="panel">
+          {section==="risk" && <div className="panel">
             <h2 className="section-label">Risk Thresholds</h2>
+            <p className="muted">Set the minimum risk scores for outreach and critical follow-up. Scores range from 0 to 100.</p>
+            {!admin && <p>Only administrators can change these thresholds.</p>}
             {save.error != null && <ErrorPanel error={save.error} />}
-            <form onSubmit={onSave}>
+            <form onSubmit={onSave} onChange={()=>setSaved(false)}>
+              <fieldset disabled={!admin || save.pending}>
               <div className="form-row" style={{ maxWidth: 420 }}>
                 <div className="field">
                   <label htmlFor="set-outreach">Outreach risk threshold</label>
@@ -88,7 +105,7 @@ export function SettingsPage() {
                     id="set-critical"
                     className="input"
                     type="number"
-                    min={0}
+                    min={Number(outreachThreshold)}
                     max={100}
                     required
                     value={criticalThreshold}
@@ -97,23 +114,25 @@ export function SettingsPage() {
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <button type="submit" className="btn" disabled={save.pending}>
+                {admin && <button type="submit" className="btn" disabled={save.pending}>
                   {save.pending ? "Saving…" : "Save thresholds"}
-                </button>
+                </button>}
                 {saved && <span style={{ color: "var(--risk-green)", fontSize: 12 }}>Saved.</span>}
               </div>
+              </fieldset>
             </form>
-          </div>
+          </div>}
 
-          <div className="panel">
+          {section==="connections" && <div className="panel">
             <h2 className="section-label">AI Provider</h2>
             <p className="num" style={{ margin: 0 }}>{data.aiProvider}</p>
             <p className="faint" style={{ fontSize: 11, margin: "4px 0 0" }}>
               Configured at deployment. AI outputs are assistive and always reviewable.
             </p>
-          </div>
+            <div className="op-row"><Link to="/integrations">Manage integrations</Link><Link to="/?view=tools">Inspect MCP tools</Link></div>
+          </div>}
 
-          <ChurnDefinitionsPanel />
+          {section==="risk" && <ChurnDefinitionsPanel />}
         </>
       )}
     </div>
@@ -379,6 +398,7 @@ function GoogleConnectPanel() {
     if (ok === "connected") status.refetch();
     params.delete("google");
     params.delete("google_error");
+    params.set("section","connections");
     const next = params.toString();
     const url = window.location.pathname + (next ? `?${next}` : "") + window.location.hash;
     window.history.replaceState(null, "", url);

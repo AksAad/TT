@@ -1,5 +1,7 @@
 # Future updates
 
+For multi-process deployments, propagate risk threshold edits across API replicas. The current local runtime applies changes in the process handling the save and reloads on startup. Validate organization provisioning and agent permissions with each deployment’s access model.
+
 ## Remaining release work
 
 1. Validate a designated mailbox, calendar permissions, token revocation, real model configuration and an approved read-only MCP service. Never point isolated test commands at those accounts.

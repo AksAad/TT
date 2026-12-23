@@ -1,5 +1,7 @@
 # Operational reporting
 
+Health bands display labeled counts. Select a band to inspect its accounts. Workflow reports display completed and total task counts. Dashboard and Reports share the same workspace palette.
+
 ## Phase 5 implementation
 
 Use **Dashboard → Portfolio health** for the distribution and current annual exposure. Expand Strong (75–100), Watch (50–74), Low (0–49) or Unmeasured to open account records. Refresh after data or model changes. Account and dashboard write controls are role-gated. See [Account intelligence](04-intelligence.md) for setup, data coverage and model governance.

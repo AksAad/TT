@@ -39,6 +39,13 @@ export function SelectionAssistant() {
         source:(document.querySelector("main h1")?.textContent ?? location.pathname).slice(0,200),accountId});
       update([]);loading(false);warn("");label("");
     };
+    const outside=(e:PointerEvent)=>{
+      cancelAnimationFrame(frame);
+      if(panel.current && !e.composedPath().includes(panel.current)) {
+        dismiss();
+        window.getSelection()?.removeAllRanges();
+      }
+    };
     const pointer=(e:PointerEvent)=>{
       cancelAnimationFrame(frame);
       frame=requestAnimationFrame(()=>capture(e.target));
@@ -50,10 +57,12 @@ export function SelectionAssistant() {
       if(e.key==="Escape" && panel.current) {dismiss();return;}
       if(e.shiftKey && /Arrow|End|Home/.test(e.key)) capture(e.target);
     };
+    document.addEventListener("pointerdown",outside,true);
     document.addEventListener("pointerup",pointer);
     document.addEventListener("keydown",shortcut,true);
     document.addEventListener("keyup",keys);
     return ()=>{
+      document.removeEventListener("pointerdown",outside,true);
       document.removeEventListener("pointerup",pointer);
       document.removeEventListener("keydown",shortcut,true);
       document.removeEventListener("keyup",keys);

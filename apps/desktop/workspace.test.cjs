@@ -58,9 +58,9 @@ await tab("Delete segment");await page.waitForSelector('option:has-text("Portfol
 await route('Reports');const reports=page.locator('[aria-label="Report"]');await reports.waitFor();
 for(let i=0;i<9;i++){await reports.selectOption({index:i});console.log('Report',i,(await page.locator('.portfolio p,.portfolio h3').first().innerText()).slice(0,110));}
 await snap('reports');await reports.selectOption({index:3});await page.locator('.portfolio tbody a').first().click();await page.waitForSelector('.acct-name');
-await route('Agents');await page.waitForSelector('.crews');assert.equal(await page.locator('.crews details').count(),15);
-await page.selectOption('[aria-label="Crew"]','Scheduling');await page.click('.crews summary');await page.waitForSelector('.crews:has-text("schedule_call")');await snap('agents');
-await page.locator('.portfolio a:has-text("Tasks")').click();await page.waitForSelector('.operations');
+await route('Agents');await page.waitForSelector('.crews');assert.equal(await page.locator('.crews .agent-choice').count(),15);
+await page.selectOption('[aria-label="Crew"]','Scheduling');await page.click('.crews .agent-choice');await page.waitForSelector('.crews:has-text("schedule_call")');await snap('agents');
+await page.getByRole("navigation",{name:"Related work"}).getByRole("link",{name:"Tasks"}).click();await page.waitForSelector('.operations');
 
 }
 
@@ -71,8 +71,13 @@ console.log("panel",await panel.getAttribute('style'),await page.evaluate(()=>[i
 await panel.locator('input').fill("What should I do next?");await tab('Ask');await panel.getByText(/Risk recovery/).waitFor();
 assert.equal(await panel.locator('blockquote').innerText(),quote);await snap('helper');await page.locator('main').evaluate(el=>el.scrollTop=el.scrollHeight);await page.waitForTimeout(300);
 const bounds=await panel.boundingBox();assert.ok(bounds.y>=0 && bounds.y+bounds.height<=await page.evaluate(()=>innerHeight));
+await page.locator('.topbar').click({position:{x:12,y:10}});await panel.waitFor({state:"hidden"});
+await target.dblclick({position:{x:12,y:7}});await panel.waitFor();
 await page.keyboard.press("Escape");await panel.waitFor({state:"hidden"});await route('Verakion');await page.fill('textarea','Private editing');await page.locator('textarea').dblclick();await page.waitForTimeout(100);assert.equal(await panel.count(),0);
-await route('Reports');await page.waitForSelector('.portfolio');await snap('neutral');await route('Dashboard');assert.equal(await page.locator('.app-shell.neutral').count(),0);
+const palette=()=>page.locator('.app-shell.neutral').evaluate(el=>['--canvas','--accent','--fg','--bg-hover','--border'].map(key=>getComputedStyle(el).getPropertyValue(key)));
+await route('Reports');await page.waitForSelector('.portfolio');await snap('neutral');
+const sharedPalette=await palette();
+await route('Dashboard');assert.deepEqual(await palette(),sharedPalette);await snap('dashboard');
 
 }
  console.log("renderer errors",errors);assert.equal(errors.length,0);

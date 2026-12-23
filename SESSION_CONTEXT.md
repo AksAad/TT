@@ -1,8 +1,12 @@
 # Verakis session context
 
+## Interface checkpoint · 2026-12-23
+
+Use the current release instructions below. Run migration 019 before launching the matching API. Health weights are in Settings. Agents has four sections. Check the [QA report](QA_REPORT.md) for the current Windows artifact and verified flows. The local preview uses the built web bundle. Rebuild with `pnpm.cmd desktop:build` after web edits.
+
 ## Current handoff · Windows evaluation build
 
-Branch `codex/verakis-desktop`. This section supersedes earlier progress snapshots. Begin with AGENTS.md, the capability table in COMPLETE_PRODUCT_SHEET.md and [release instructions](specs/08-release.md). The API, PostgreSQL, connectors and scheduler run outside the packaged renderer. Use the pinned pnpm and run the compiled API against the correct database. Workspaces require migrations through 018. Site-specific credentials stay out of Git.
+Branch `codex/verakis-desktop`. This section supersedes earlier progress snapshots. Begin with AGENTS.md, the capability table in COMPLETE_PRODUCT_SHEET.md and [release instructions](specs/08-release.md). The API, PostgreSQL, connectors and scheduler run outside the packaged renderer. Use the pinned pnpm and run the compiled API against the correct database. Workspaces require migrations through 019. Site-specific credentials stay out of Git.
 
 - Local development uses the API on 127.0.0.1 port 4000. A separate browser preview is available on port 3100. Start the desktop with `pnpm.cmd desktop` after the build.
 - The latest local ZIP and digest are referenced by release/latest.txt. The binary stays local. Rebuild it from the tracked scripts on a fresh checkout.
@@ -53,7 +57,7 @@ Google writes have a timeout, booking ID and reminder. Only availability retries
 
 ## Contextual help and visual consistency
 
-Highlight text on authenticated pages. Alt + I focuses the assistant. Escape dismisses it. Source and recent follow-ups are posted only when asking. Demo mode uses local rules. Dashboard keeps the configured palette.
+Highlight text on authenticated pages. Alt + I focuses the assistant. Escape or clicking outside dismisses it. Source and recent follow-ups are posted only when asking. Demo mode uses local rules. Dashboard uses the shared neutral palette.
 
 ## Portfolio and agent operations
 

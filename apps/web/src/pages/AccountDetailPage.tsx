@@ -6,7 +6,6 @@ import { AccountIntelligence } from "../components/Intelligence";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import type { ActionKind, ActionProposal, AuditEntry, GoogleStatus, OutreachDraft, ScheduledCall, Signal, TaskPriority, TaskStatus } from "../api/types";
-import { Delta } from "../components/Delta";
 import { ErrorPanel } from "../components/ErrorPanel";
 import { RiskBadge } from "../components/RiskBadge";
 import { Sparkline } from "../components/Sparkline";
@@ -18,13 +17,10 @@ import { RejectDialog } from "../components/RejectDialog";
 import { ExecutionResultCard } from "../components/ExecutionResultCard";
 import { useMutation, useQuery } from "../hooks/useQuery";
 import {
-  formatCount,
   formatCurrency,
   formatDate,
   formatDateTime,
   formatDays,
-  formatHours,
-  formatPercent,
   riskColor,
 } from "../lib/format";
 
@@ -260,18 +256,20 @@ export function AccountDetailPage() {
       {/* Section 4 — Open tasks. */}
       <TasksPanel accountId={id} tasks={tasks} onChanged={refetch} />
 
-      <Communication key={"mail-"+id} accountId={account.id} />
+      <Communication key={"mail-"+id} accountId={account.id} onCallsChanged={calls.refetch} />
       {/* Section 5 — Recent outreach + scheduled calls. */}
       <div ref={outreachRef}>
         <OutreachPanel accountId={id} outreach={outreach} googleConnected={google.data?.connected ?? false} onChanged={refetch} />
       </div>
-      <ScheduledCallsPanel calls={calls.data?.items ?? []} loading={calls.loading} />
+      <ScheduledCallsPanel calls={calls.data?.items ?? []} loading={calls.loading}
+        error={calls.error} onRetry={calls.refetch} onSchedule={canWrite ? () => setShowSchedule(true) : undefined} />
 
       {/* Full signals reference table — denser, below the fold. */}
       <SignalsCard signals={signals} />
 
       {/* Section 6 — Audit (collapsed by default). */}
       <AccountAuditPanel accountId={id} />
+      <div id="account-logs" />
 
       {showSchedule && (
         <ScheduleCallModal
@@ -301,61 +299,51 @@ export function AccountDetailPage() {
   );
 }
 
-const CANONICAL_SIGNALS: Array<{ types: string[]; label: string; unit?: string; derive?: "champion" }> = [
-  { types: ["dau_wau_ratio"], label: "DAU/WAU Ratio" },
-  { types: ["feature_adoption_index", "feature_adoption"], label: "Feature Adoption" },
-  { types: ["sessions_30d"], label: "Sessions 30d" },
-  { types: ["days_since_last_login"], label: "Last Login", unit: "days ago" },
-  { types: ["open_ticket_count"], label: "Tickets" },
-  { types: ["avg_resolution_hours"], label: "Resolution Time", unit: "h" },
-  { types: ["csat"], label: "CSAT" },
-  { types: ["nps"], label: "NPS" },
-  { types: ["champion_change"], label: "Champion", derive: "champion" },
-  { types: ["renewal_days"], label: "Days to Renewal" },
-];
+const signalNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
-/**
- * Map raw signal values to UI-friendly strings.
- *
- * The backend stores signals as raw floats (sessions=21.94 etc.). Surfacing
- * them as-is is jarring — a CS manager doesn't want "21.94 sessions" or
- * "9.16 days". This helper picks the right `format*` helper per signal type
- * so the whole detail page reads consistently.
- */
-function formatSignalValue(type: string, value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
-  switch (type) {
-    case "sessions_30d":
-      return formatCount(value, "session", "sessions");
-    case "open_ticket_count":
-      return formatCount(value, "ticket", "tickets");
-    case "days_since_last_login":
-    case "days_since_qbr":
-    case "renewal_days":
-      return formatDays(value);
-    case "avg_resolution_hours":
-      return formatHours(value);
-    case "dau_wau_ratio":
-    case "feature_adoption_index":
-    case "feature_adoption":
-      // These arrive as 0-1 ratios.
-      return formatPercent(value);
-    case "csat":
-      // CSAT is 1-5; show one decimal for nuance.
-      return `${(Math.round(value * 10) / 10).toString()}/5`;
-    case "nps":
-      // NPS is -100 to 100; round to int.
-      return `${Math.round(value)}`;
-    case "champion_change":
-      return value === 0 ? "stable" : "changed";
-    default:
-      // Sensible fallback for unknown signal types: round to 1 decimal if it
-      // looks like a ratio, otherwise to integer.
-      if (Math.abs(value) > 0 && Math.abs(value) < 10) {
-        return `${Math.round(value * 10) / 10}`;
-      }
-      return `${Math.round(value)}`;
+function signalUnit(signal: Signal) {
+  // Older workspaces can contain these aliases among newer catalog entries.
+  if (["dau_wau_ratio","feature_adoption","feature_adoption_index"].includes(signal.type)) return "ratio";
+  if (signal.type === "feature_adoption_pct") return "percent";
+  if (signal.type === "overdue_days") return "days";
+  return signal.unit;
+}
+
+function signalLabel(signal: Signal) {
+  if (signal.label && signal.label !== signal.type) return signal.label;
+  return signal.type.replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
+}
+
+function formatSignalValue(signal: Signal, value = signal.value): string {
+  if (!Number.isFinite(value)) return "Unavailable";
+  if (signal.type === "latest_csat" || signal.type === "csat") return signalNumber.format(value) + "/5";
+  if (signal.type === "champion_change") return value === 0 ? "Stable" : "Changed";
+  switch (signalUnit(signal)) {
+    case "ratio": return signalNumber.format(value * 100) + "%";
+    case "percent": return signalNumber.format(value) + "%";
+    case "hours": return signalNumber.format(value) + " h";
+    case "days": return signalNumber.format(value) + (Math.abs(value) === 1 ? " day" : " days");
+    case "boolean": return value ? "Yes" : "No";
+    case "count": return signal.category === "custom" ? signalNumber.format(value) : Math.round(value).toLocaleString("en-US");
+    default: return signalNumber.format(value);
   }
+}
+
+function SignalChange({ signal }: { signal: Signal }) {
+  const { previousValue, value, direction } = signal;
+  if (previousValue == null) return <span className="muted">First reading</span>;
+  if (!Number.isFinite(value) || !Number.isFinite(previousValue)) return <span className="muted">Unavailable</span>;
+  const unit = signalUnit(signal);
+  const whole = unit === "count" && signal.category !== "custom";
+  const delta = whole ? Math.round(value) - Math.round(previousValue) : (value - previousValue) * (unit === "ratio" ? 100 : 1);
+  if (delta === 0) return <span className="muted">No change</span>;
+  const suffix = unit === "percent" || unit === "ratio" ? " pp" : unit === "hours" ? " h" : unit === "days" ? " d" : "";
+  const worse = (delta > 0) === (direction === "increases_risk");
+  const color = !direction ? "var(--fg-muted)" : worse ? "var(--risk-red)" : "var(--risk-green)";
+  const amount = Math.abs(delta) < 0.005 ? "<0.01" : signalNumber.format(Math.abs(delta));
+  return <span style={{ color, fontWeight: 500 }} title={suffix === " pp" ? "Change in percentage points" : undefined}>
+    {unit === "boolean" ? "Changed" : (delta > 0 ? "+" : "−") + amount + suffix}
+  </span>;
 }
 
 function TopRiskDrivers({ signals }: { signals: Signal[] }) {
@@ -365,6 +353,8 @@ function TopRiskDrivers({ signals }: { signals: Signal[] }) {
     days_since_last_login: 1.6,
     open_ticket_count: 1.4,
     csat: 1.3,
+    latest_csat: 1.3,
+    feature_adoption_pct: 1.2,
     nps: 1.2,
     feature_adoption_index: 1.2,
     feature_adoption: 1.2,
@@ -381,9 +371,10 @@ function TopRiskDrivers({ signals }: { signals: Signal[] }) {
       // For metrics where higher is worse, positive delta = worse. For others
       // (CSAT, NPS, adoption), negative delta = worse. Normalise the sign so
       // bigger magnitudes always mean "more risky".
-      const inversed = /csat|nps|adoption|dau_wau|sessions/.test(s.type) ? -delta : delta;
+      const inversed = s.direction === "decreases_risk" ? -delta : delta;
       return { s, score: w * Math.abs(inversed), delta: inversed };
     })
+    .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
 
@@ -393,16 +384,10 @@ function TopRiskDrivers({ signals }: { signals: Signal[] }) {
 
   return (
     <div>
-      {scored.map(({ s, delta }) => {
-        const label = s.label || s.type
-          .split("_")
-          .map((p) => p[0].toUpperCase() + p.slice(1))
-          .join(" ");
-        const isWorse = delta > 0;
-        const valueLabel = formatSignalValue(s.type, s.value);
-        const prevLabel = s.previousValue !== null && s.previousValue !== undefined
-          ? formatSignalValue(s.type, s.previousValue)
-          : "—";
+      {scored.map(({ s }) => {
+        const label = signalLabel(s);
+        const valueLabel = formatSignalValue(s);
+        const prevLabel = s.previousValue == null ? "—" : formatSignalValue(s, s.previousValue);
         return (
           <div key={s.type} className="risk-driver">
             <div style={{ minWidth: 0 }}>
@@ -411,12 +396,7 @@ function TopRiskDrivers({ signals }: { signals: Signal[] }) {
                 {valueLabel} (was {prevLabel})
               </div>
             </div>
-            <div
-              className="risk-driver-delta num"
-              style={{ color: isWorse ? "var(--risk-red)" : "var(--risk-green)" }}
-            >
-              {delta > 0 ? "+" : ""}{Math.round(delta * 100) / 100}
-            </div>
+            <div className="risk-driver-delta num"><SignalChange signal={s}/></div>
           </div>
         );
       })}
@@ -429,70 +409,78 @@ function KeyMetricsSummary({ signals }: { signals: Signal[] }) {
   const sessions = find("sessions_30d");
   const lastLogin = find("days_since_last_login");
   const tickets = find("open_ticket_count");
-  const csat = find("csat");
+  const csat = find("latest_csat") ?? find("csat");
 
   return (
     <div className="metric-stack">
       <div className="metric-row">
         <span className="metric-row-label">Sessions (30d)</span>
-        <span className="metric-row-value">{sessions ? formatSignalValue("sessions_30d", sessions.value) : "—"}</span>
+        <span className="metric-row-value">{sessions ? formatSignalValue(sessions) : "—"}</span>
       </div>
       <div className="metric-row">
         <span className="metric-row-label">Last login</span>
         <span className="metric-row-value">
-          {lastLogin ? `${formatDays(lastLogin.value)} ago` : "—"}
+          {lastLogin ? `${formatSignalValue(lastLogin)} ago` : "—"}
         </span>
       </div>
       <div className="metric-row">
         <span className="metric-row-label">Open tickets</span>
-        <span className="metric-row-value">{tickets ? formatSignalValue("open_ticket_count", tickets.value) : "—"}</span>
+        <span className="metric-row-value">{tickets ? formatSignalValue(tickets) : "—"}</span>
       </div>
       <div className="metric-row">
         <span className="metric-row-label">CSAT</span>
-        <span className="metric-row-value">{csat ? formatSignalValue("csat", csat.value) : "—"}</span>
+        <span className="metric-row-value">{csat ? formatSignalValue(csat) : "—"}</span>
       </div>
     </div>
   );
 }
 
-function SignalsCard({ signals }: { signals: Signal[] }) {
-  const byType = new Map<string, Signal>();
-  for (const s of signals) byType.set(s.type, s);
+export function SignalsCard({ signals }: { signals: Signal[] }) {
+  const order = ["product", "support", "relationship", "billing", "custom"];
+  const rows = [...signals].sort((a,b) => order.indexOf(a.category) - order.indexOf(b.category) ||
+    signalLabel(a).localeCompare(signalLabel(b)));
   return (
-    <div className="panel" style={{ marginBottom: 0 }}>
-      <h2 className="section-label">Signals</h2>
-      <div className="table-wrap" style={{ border: "none" }}>
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Signal</th>
-              <th className="num">Value</th>
-              <th className="num">Previous</th>
-              <th>Trend</th>
-            </tr>
-          </thead>
-          <tbody>
-            {CANONICAL_SIGNALS.map((row) => {
-              const sig = row.types.map((t) => byType.get(t)).find(Boolean) as Signal | undefined;
-              const value = sig ? formatSignalValue(sig.type, sig.value) : "—";
-              const prev = sig?.previousValue ?? null;
-              const prevLabel = sig && prev !== null
-                ? formatSignalValue(sig.type, prev)
-                : "—";
-              const delta = sig && prev !== null ? sig.value - prev : null;
-              return (
-                <tr key={row.label}>
-                  <td className="signal-row-label">{row.label}</td>
-                  <td className="num">{value}</td>
-                  <td className="num muted">{prevLabel}</td>
-                  <td>{sig && delta !== null ? <Delta value={delta} /> : <span className="faint">—</span>}</td>
+    <section className="panel" aria-labelledby="account-signals-heading">
+      <h2 id="account-signals-heading" className="section-label">Signals</h2>
+      {rows.length === 0 ? <Empty label="No signals recorded for this account." /> : <>
+        <div className="table-wrap" style={{ boxShadow: "none" }}>
+          <table className="data" aria-label="Account signals">
+            <thead>
+              <tr>
+                <th>Signal</th>
+                <th className="num">Value</th>
+                <th className="num">Previous</th>
+                <th className="num">Change</th>
+                <th>Last observed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(signal => (
+                <tr key={signal.type}>
+                  <td style={{overflowWrap:"anywhere", minWidth:140}}>
+                    <div className="signal-row-label">{signalLabel(signal)}</div>
+                    <div className="muted" style={{fontSize:12, marginTop:2}}>
+                      {signal.category.replace(/^./, c => c.toUpperCase())}{signal.source && " · " + signal.source}
+                    </div>
+                  </td>
+                  <td className="num" style={{whiteSpace:"nowrap",fontWeight:600}} title={String(signal.value)}>
+                    {formatSignalValue(signal)}
+                  </td>
+                  <td className="num" style={{whiteSpace:"nowrap", color:"var(--fg-muted)"}} title={signal.previousAt ? formatDateTime(signal.previousAt) : undefined}>
+                    {signal.previousValue == null ? "—" : formatSignalValue(signal, signal.previousValue)}
+                  </td>
+                  <td className="num" style={{whiteSpace:"nowrap"}}><SignalChange signal={signal}/></td>
+                  <td><time dateTime={signal.observedAt} title={formatDateTime(signal.observedAt)}>{formatDate(signal.observedAt)}</time></td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted" style={{fontSize:12, margin:"12px 0 0"}}>
+          Change compares the two latest readings. Percentages change in percentage points (pp).
+        </p>
+      </>}
+    </section>
   );
 }
 
@@ -676,47 +664,102 @@ function FollowUpTaskModal({
   );
 }
 
-function ScheduledCallsPanel({ calls, loading }: { calls: ScheduledCall[]; loading: boolean }) {
+function callLink(value: string | null, host: string) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+    // Calendar sometimes returns its legacy www.google.com/calendar/event URL.
+    if (host === "calendar.google.com" && url.hostname === "www.google.com" && url.pathname.startsWith("/calendar/event")) {
+      url.hostname = host;
+    }
+    return url.hostname === host ? url.href : null;
+  } catch { return null; }
+}
+
+function CallRow({ call }: { call: ScheduledCall }) {
+  const google = call.provider === "google";
+  const teams = call.provider === "teams_deeplink";
+  const provider = google ? "Google Calendar" : teams ? "Microsoft Teams" : "Outlook";
+  const booked = google && !!call.externalEventId;
+  const calendar = google && callLink(call.eventLink, "calendar.google.com");
+  const meet = booked && callLink(call.meetLink, "meet.google.com");
+  const prepared = !google && callLink(call.deepLink ?? call.meetLink, teams ? "teams.microsoft.com" : "outlook.office.com");
+  const agenda = call.agenda?.trim();
+  const title = call.subject?.trim() || agenda?.split(/\r?\n/)[0] || provider + " meeting";
+  const sameDay = formatDate(call.startTime) === formatDate(call.endTime);
+  const start = formatDateTime(call.startTime);
+  const end = formatDateTime(call.endTime);
+  const duration = Math.round((Date.parse(call.endTime) - Date.parse(call.startTime)) / 60000);
   return (
-    <div className="panel">
-      <h2 className="section-label">Scheduled Calls</h2>
-      {loading && <Loading label="Loading calls…" />}
-      {!loading && calls.length === 0 && <Empty label="No calls scheduled." />}
-      {calls.length > 0 && (
-        <div className="table-wrap" style={{ border: "none" }}>
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Subject</th>
-                <th>When</th>
-                <th>Provider</th>
-                <th>Link</th>
-              </tr>
-            </thead>
-            <tbody>
-              {calls.map((c) => (
-                <tr key={c.id}>
-                  <td style={{ fontWeight: 600 }}>{c.subject}</td>
-                  <td className="num">{formatDateTime(c.startTime)}</td>
-                  <td className="muted">{c.provider}</td>
-                  <td>
-                    {c.eventLink && (
-                      <a href={c.eventLink} target="_blank" rel="noreferrer">Open in Google Calendar</a>
-                    )}
-                    {c.meetLink && (
-                      <>{" · "}<a href={c.meetLink} target="_blank" rel="noreferrer">Meet</a></>
-                    )}
-                    {c.deepLink && !c.eventLink && (
-                      <a href={c.deepLink} target="_blank" rel="noreferrer">Open in Teams</a>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <tr>
+      <td style={{minWidth:180, overflowWrap:"anywhere"}}>
+        <strong>{title}</strong>
+        {call.attendees.length > 0 && <div className="muted" style={{fontSize:12, marginTop:4}}>{call.attendees.join(", ")}</div>}
+        {agenda && agenda !== title && <details style={{marginTop:4}}>
+          <summary className="muted" style={{cursor:"pointer",fontSize:12}}>Agenda</summary>
+          <div style={{whiteSpace:"pre-line",marginTop:6}}>{agenda}</div>
+        </details>}
+      </td>
+      <td style={{fontVariantNumeric:"tabular-nums", whiteSpace:"nowrap"}}>
+        <time dateTime={call.startTime}>{formatDate(call.startTime)}</time>
+        <div className="muted" style={{fontSize:12,marginTop:4}}>
+          {start.slice(-5)}–{sameDay ? end.slice(-5) : end}{duration > 0 && " · " + duration + " min"}
         </div>
-      )}
-    </div>
+      </td>
+      <td style={{whiteSpace:"nowrap"}}>
+        <div>{provider}</div>
+        <div style={{fontSize:12,marginTop:4,color:booked ? "var(--risk-green)" : "var(--fg-muted)"}}>
+          {booked ? Date.parse(call.endTime) < Date.now() ? "Past booking" : "Booked" : prepared ? "Link prepared" : "Unconfirmed"}
+        </div>
+      </td>
+      <td>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+          {meet && <a href={meet} className="btn sm" target="_blank" rel="noopener noreferrer">Google Meet</a>}
+          {calendar && <a href={calendar} className="btn sm ghost" target="_blank" rel="noopener noreferrer">Calendar</a>}
+          {prepared && <a href={prepared} className="btn sm" target="_blank" rel="noopener noreferrer">Open in {teams ? "Teams" : "Outlook"}</a>}
+          {!meet && !calendar && !prepared && <span className="muted">No saved link</span>}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+export function ScheduledCallsPanel({ calls, loading, error, onRetry, onSchedule }: {
+  calls: ScheduledCall[];
+  loading: boolean;
+  error?: unknown;
+  onRetry?: () => void;
+  onSchedule?: () => void;
+}) {
+  const now = Date.now();
+  const ordered = [...calls].sort((a,b) => {
+    const pastA = Date.parse(a.endTime) < now;
+    const pastB = Date.parse(b.endTime) < now;
+    return pastA !== pastB ? Number(pastA) - Number(pastB) :
+      (Date.parse(a.startTime) - Date.parse(b.startTime)) * (pastA ? -1 : 1);
+  });
+  return (
+    <section className="panel" aria-labelledby="scheduled-calls-heading">
+      <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:12}}>
+        <h2 id="scheduled-calls-heading" className="section-label" style={{margin:0}}>Scheduled calls</h2>
+        <span className="muted" style={{fontSize:12,marginRight:"auto"}}>{Intl.DateTimeFormat().resolvedOptions().timeZone}</span>
+        {onRetry && !error && <button type="button" className="btn ghost sm" disabled={loading} onClick={onRetry}>Refresh calls</button>}
+        {onSchedule && <button type="button" className="btn sm" onClick={onSchedule}>Schedule call</button>}
+      </div>
+      {error != null ? <ErrorPanel error={error} onRetry={onRetry}/> :
+        loading ? <Loading label="Loading calls…" /> :
+        calls.length === 0 ? <Empty label="No calls scheduled for this account." /> : <>
+          <div className="table-wrap" style={{boxShadow:"none"}}>
+            <table className="data" aria-label="Account calls">
+              <thead><tr><th>Subject</th><th>When</th><th>Provider</th><th>Links</th></tr></thead>
+              <tbody>{ordered.map(call => <CallRow key={call.id} call={call}/>)}</tbody>
+            </table>
+          </div>
+          {calls.some(call => call.provider !== "google") &&
+            <p className="muted" style={{fontSize:12,margin:"12px 0 0"}}>Prepared links open a draft. Send the invitation in the calendar app to complete the booking.</p>}
+        </>}
+    </section>
   );
 }
 

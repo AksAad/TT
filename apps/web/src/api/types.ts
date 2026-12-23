@@ -103,6 +103,9 @@ export interface AccountListResponse {
 
 export interface Signal {
   type: string;
+  source: string;
+  direction: "increases_risk" | "decreases_risk" | null;
+  previousAt: string | null;
   label: string;
   category: string;
   unit: string;
@@ -408,12 +411,13 @@ export type CallProvider = "google" | "teams_deeplink";
 export interface ScheduledCall {
   id: string;
   accountId: string;
-  subject: string;
+  subject: string | null;
+  externalEventId: string | null;
   startTime: string;
   endTime: string;
   attendees: string[];
   agenda: string;
-  provider: CallProvider;
+  provider: CallProvider | "outlook_deeplink";
   eventLink: string | null;
   meetLink: string | null;
   deepLink: string | null;

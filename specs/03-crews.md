@@ -1,5 +1,7 @@
 # Agent coordination
 
+Agents opens the searchable Crews directory. Use `?section=background` for controls, `?section=runs` for recent executions and `?section=delegations` for handoffs. The related work links open Goals, Tasks and Approvals in Verakion.
+
 **Objective** Operators need accountable delegation.
 
 **Requirements and journey** Trace Intelligence → Diagnosis → Strategy → Execution from a goal through specialist evidence and approvals to outcomes. Show status from recorded runs.

@@ -5,7 +5,7 @@ import {useQuery} from "../hooks/useQuery";
 import {ErrorPanel} from "./ErrorPanel";
 
 const path="/api/v1/workspace";
-const roles=["readonly","cs_manager","cs_leadership","revops","admin"];
+const roles={readonly:"Read only",cs_manager:"Customer success manager",cs_leadership:"Customer success lead",revops:"Revenue operations",admin:"Administrator"};
 type Member={id:string;name:string;email:string;role:string;enabled:boolean};
 export function Membership() {
   const {user}=useAuth();
@@ -21,22 +21,22 @@ export function Membership() {
   }
   if(error) return <ErrorPanel error={error} onRetry={refetch}/>;
   if(!data) return null;
-  const options=roles.map(role=><option key={role} value={role}>{role.replaceAll("_"," ")}</option>);
-  return <details className="panel portfolio">
-    <summary><strong>{data.name}</strong> · Workspace and access</summary>
-    <p>Organization ID <code>{data.id}</code></p>
+  const options=Object.entries(roles).map(([role,name])=><option key={role} value={role}>{name}</option>);
+  return <section className="panel membership">
+    <h2 className="section-label">{data.name}</h2>
+    <p className="muted">Organization ID <code>{data.id}</code></p>
     {problem!=null && <ErrorPanel error={problem}/>}<div role="status">{note}</div>
     {user?.role==="admin" && <>
       <form className="op-row" onSubmit={e=>{e.preventDefault();void save("",{name:new FormData(e.currentTarget).get("name")});}}>
-        <input name="name" aria-label="Organization name" required maxLength={90} defaultValue={data.name}/>
+        <label>Organization name<input name="name" required maxLength={90} defaultValue={data.name}/></label>
         <button className="btn sm" disabled={busy}>Rename workspace</button>
       </form>
-      <h3>Members</h3>
-      {data.members.map(m=><form key={m.id+m.role+m.enabled} className="op-row" onSubmit={e=>{
+      <h3>Members · {data.members.filter(m=>m.enabled).length} active</h3>
+      {data.members.map(m=><form key={m.id+m.role+m.enabled} className="op-row access-row" onSubmit={e=>{
         e.preventDefault();const fd=new FormData(e.currentTarget);
         void save("/members/"+m.id,{role:fd.get("role"),enabled:fd.has("enabled")});
       }}>
-        <span>{m.name} · {m.email}</span>
+        <span><strong>{m.name}</strong><small>{m.email}</small></span>
         {m.id===user.id ? <strong>Administrator · You</strong> : <>
           <select aria-label={"Role for "+m.name} name="role" defaultValue={m.role}>{options}</select>
           <label><input type="checkbox" name="enabled" defaultChecked={m.enabled}/> Enabled</label>
@@ -44,6 +44,7 @@ export function Membership() {
         </>}
       </form>)}
       <h3>Add a member</h3>
+      <p className="muted">Start with read-only access. Managers can run agents and manage accounts. Administrators can also change workspace settings and membership.</p>
       <form className="op-editor" onSubmit={e=>{e.preventDefault();const f=e.currentTarget;
         const v=new FormData(f);void save("/members",{name:v.get("name"),email:v.get("email"),password:v.get("password"),role:v.get("role")},"POST",f);}}>
         <label>Full name<input name="name" required maxLength={90}/></label>
@@ -53,5 +54,5 @@ export function Membership() {
         <button className="btn primary sm" disabled={busy}>Add member</button>
       </form>
     </>}
-  </details>;
+  </section>;
 }
