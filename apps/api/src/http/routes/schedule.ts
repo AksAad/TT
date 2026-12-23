@@ -70,6 +70,8 @@ export function registerScheduleRoutes(app: FastifyInstance, c: Container): void
         });
         const stored = await c.repos.scheduledCalls.insert({
           accountId: id,
+          subject: body.subject,
+          eventLink: event.htmlLink,
           outreachId: body.outreachId ?? null,
           provider: "google",
           externalEventId: event.eventId,
@@ -103,6 +105,8 @@ export function registerScheduleRoutes(app: FastifyInstance, c: Container): void
       const link = teamsMeetingDeepLink(body.subject, body.startTime, body.endTime, body.attendees, body.agenda);
       const stored = await c.repos.scheduledCalls.insert({
         accountId: id,
+        subject: body.subject,
+        eventLink: null,
         outreachId: body.outreachId ?? null,
         provider: "teams_deeplink",
         externalEventId: null,

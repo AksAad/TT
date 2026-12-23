@@ -120,6 +120,7 @@ export interface Container {
   services: AgentServices;
   ingestion: IngestionService;
   agents: AgentPlugin[];
+  thresholds: {outreachRiskThreshold:number;criticalRiskThreshold:number};
   connectors: ConnectorPlugin[];
   runner: AgentRunner;
   scheduler: AgentScheduler;
@@ -234,9 +235,14 @@ export async function buildContainer(config: Config): Promise<Container> {
 
   const registry = new PluginRegistry();
   const connectors = createBuiltinConnectors();
+  const overrides=await repos.settings.get<Partial<Container["thresholds"]>>("thresholds",{});
+  const thresholds={
+    outreachRiskThreshold: overrides.outreachRiskThreshold ?? config.OUTREACH_RISK_THRESHOLD,
+    criticalRiskThreshold: overrides.criticalRiskThreshold ?? config.CRITICAL_RISK_THRESHOLD,
+  };
   const agents = createBuiltinAgents({
-    outreachRiskThreshold: config.OUTREACH_RISK_THRESHOLD,
-    criticalRiskThreshold: config.CRITICAL_RISK_THRESHOLD,
+    get outreachRiskThreshold(){return thresholds.outreachRiskThreshold},
+    get criticalRiskThreshold(){return thresholds.criticalRiskThreshold},
     briefingAccountLimit: 10,
     alreadyHandled: (accountId: string) => {
       const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
@@ -279,6 +285,7 @@ export async function buildContainer(config: Config): Promise<Container> {
     services,
     ingestion,
     agents,
+    thresholds,
     connectors,
     runner,
     scheduler,

@@ -1,5 +1,7 @@
 # Calendar and customer recovery
 
+Apply migration `019_call_details.sql` before deploying. New scheduled calls retain the meeting subject and calendar event link. Earlier records display an agenda line or provider meeting label when a title is missing. A prepared Teams link does not confirm a booking. Automatic scheduling policy is unchanged.
+
 ## Operator journey
 
 Complete the Google setup in [Gmail conversations and follow-up](06-mail.md). Open **Communication and meetings** in the account. **Find calendars** lists up to 50 accessible calendars. Choose one to see its next 20 events. Discovery is for viewing. Bookings use the actor's primary calendar.

@@ -78,6 +78,9 @@ export interface ScheduledCall {
   outreachId: string | null;
   provider: "google" | "teams_deeplink" | "outlook_deeplink";
   externalEventId: string | null;
+  subject: string | null;
+  eventLink: string | null;
+  deepLink: string | null;
   startTime: string;
   endTime: string;
   attendees: string[];
@@ -88,17 +91,24 @@ export interface ScheduledCall {
 }
 
 function mapCall(r: Record<string, unknown>): ScheduledCall {
+  const deepLink = r.provider === "google" ? null : (r.meet_link as string | null);
+  // Earlier Teams drafts kept the actual title in the prepared URL only.
+  const preparedSubject = deepLink && URL.canParse(deepLink)
+    ? new URL(deepLink).searchParams.get("subject")?.trim() : null;
   return {
     id: r.id as string,
     accountId: r.account_id as string,
     outreachId: (r.outreach_id as string) ?? null,
     provider: r.provider as ScheduledCall["provider"],
     externalEventId: (r.external_event_id as string) ?? null,
+    subject: (r.subject as string | null)?.trim() || preparedSubject || null,
+    eventLink: (r.event_link as string) ?? null,
+    deepLink,
     startTime: (r.start_time as Date).toISOString(),
     endTime: (r.end_time as Date).toISOString(),
     attendees: (r.attendees as string[]) ?? [],
     agenda: r.agenda as string,
-    meetLink: (r.meet_link as string) ?? null,
+    meetLink: r.provider === "google" ? (r.meet_link as string) ?? null : null,
     createdBy: (r.created_by as string) ?? null,
     createdAt: (r.created_at as Date).toISOString(),
   };
@@ -107,11 +117,11 @@ function mapCall(r: Record<string, unknown>): ScheduledCall {
 export class ScheduledCallRepository {
   constructor(private pool: Pool) {}
 
-  async insert(call: Omit<ScheduledCall, "id" | "createdAt">): Promise<ScheduledCall> {
+  async insert(call: Omit<ScheduledCall, "id" | "createdAt" | "deepLink">): Promise<ScheduledCall> {
     const r = await this.pool.query(
       `WITH booked AS (INSERT INTO scheduled_calls
-         (account_id, outreach_id, provider, external_event_id, start_time, end_time, attendees, agenda, meet_link, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *),
+         (account_id, outreach_id, provider, external_event_id, start_time, end_time, attendees, agenda, meet_link, created_by, subject, event_link)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *),
        follow_up AS (
          INSERT INTO tasks(account_id,outreach_id,title,description,priority,due_date)
          SELECT account_id,outreach_id,'Follow up after customer review',
@@ -130,6 +140,8 @@ export class ScheduledCallRepository {
         call.agenda,
         call.meetLink,
         call.createdBy,
+        call.subject,
+        call.eventLink,
       ]
     );
     return mapCall(r.rows[0]);

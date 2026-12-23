@@ -1,5 +1,7 @@
 # Settings and audit
 
+Settings groups organization access, health weights, risk and churn, and connections. Administrators can adjust risk thresholds from 0 to 100. Critical must be at least the outreach threshold. Saved values override deployment defaults at startup and update built-in agents in the running API process. Other replicas need a restart to pick up this change. Check `settings.thresholds_changed` in audit.
+
 ## Provision and verify
 
 Use a separate database and restricted runtime role per organization. Run the migration CLI with a provisioning role first. Read SELECT id FROM workspace_identity, set WORKSPACE_ID on the API, and use separate JWT_SECRET and ENCRYPTION_KEY values. The API checks identity before automatic migration and again when building its container. Mismatched deployments refuse startup. Production mode refuses demo seeding. Rotation of JWT_SECRET invalidates sign-in sessions. Back up the token-encryption key securely before any change. Changing it without migrating encrypted tokens requires reconnecting integrations.

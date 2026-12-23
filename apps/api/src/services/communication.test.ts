@@ -3,6 +3,8 @@ import Fastify from "fastify";
 import { Pool } from "pg";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Container } from "../container";
+import { ScheduledCallRepository } from "../repositories/ep-extras";
+import { SignalRepository } from "../repositories/signals";
 import { registerGoogleOAuthRoutes } from "../http/routes/google-oauth";
 import { registerCommunicationRoutes } from "../http/routes/communication";
 import { parseThread, mailScope, suggestSlots, changeMeeting, sendReply } from "../integrations/communication-google";
@@ -63,6 +65,44 @@ const localFixture=()=> {
   const url=new URL(process.env.DATABASE_URL);
   return ["127.0.0.1","localhost"].includes(url.hostname) && !url.searchParams.has("host");
 };
+
+it.skipIf(!localFixture())("keeps booking titles, prepared links and signal comparisons across reloads", async () => {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const accountId = randomUUID();
+  const calls = new ScheduledCallRepository(pool);
+  const signals = new SignalRepository(pool);
+  try {
+    for (const table of ["scheduled_calls", "tasks", "signals"]) {
+      await pool.query("CREATE TEMP TABLE " + table + " (LIKE public." + table + " INCLUDING ALL)");
+    }
+    const call = {
+      accountId, outreachId: null, createdBy: randomUUID(), agenda: "Review adoption",
+      attendees: [recipient], startTime: "2026-12-12T12:00:00Z", endTime: "2026-12-12T12:30:00Z",
+    };
+    const eventLink = "https://calendar.google.com/calendar/event?id=event";
+    const draft = "https://teams.microsoft.com/l/meeting/new?subject=Renewal+discussion";
+    await calls.insert({ ...call, provider: "google", externalEventId: "event", eventLink,
+      subject: "Product walkthrough", meetLink: "https://meet.google.com/abc" });
+    await calls.insert({ ...call, provider: "teams_deeplink", externalEventId: null, eventLink: null,
+      subject: null, meetLink: draft });
+    expect(await calls.listForAccount(accountId)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ subject: "Product walkthrough", eventLink, deepLink: null }),
+      expect.objectContaining({ subject: "Renewal discussion", deepLink: draft, meetLink: null }),
+    ]));
+    await pool.query(`INSERT INTO signals(account_id,type,source,observed_at,ingested_at,value)
+      VALUES ($1,'feature_adoption_pct','product',current_date,now()-interval '1 hour',0),
+             ($1,'feature_adoption_pct','product',current_date,now(),72.5),
+             ($1,'feature_adoption_pct','product',current_date+1,now(),98),
+             ($1,'latest_csat','survey',current_date,now(),4.5)`, [accountId]);
+    expect(await signals.comparisonsForAccount(accountId)).toMatchObject([
+      { type: "feature_adoption_pct", value: 72.5, previousValue: 0 },
+      { type: "latest_csat", value: 4.5, source: "survey", previousValue: null },
+    ]);
+  } finally {
+    await pool.end();
+  }
+});
+
 it.skipIf(!localFixture())
   ("reconciles reminders and replies, rejects recipient edits and claims delivery once",async()=>{
     const pool=new Pool({connectionString:process.env.DATABASE_URL,max:1});

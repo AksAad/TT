@@ -56,6 +56,10 @@ module.exports=async function releaseCheck(c) {
     const user=await request("/workspace/members",200,login.token,member);
     const viewer=await request("/auth/login",200,null,{email:member.email,password:member.password});
     await request("/verakion/goals",403,viewer.token,{});
+    await request("/settings",403,viewer.token,{criticalRiskThreshold:95},"PATCH");
+    await request("/settings",200,login.token,{outreachRiskThreshold:65,criticalRiskThreshold:85},"PATCH");
+    const settings=await request("/settings",200,login.token,{criticalRiskThreshold:90},"PATCH");
+    assert.equal(settings.outreachRiskThreshold,65);
     const directory=await request("/mcp/tools",200,viewer.token);
     assert.ok(directory.tools.length>0 && directory.tools.every(t=>t.annotations.readOnlyHint));
     await request("/workspace/members/"+user.id,200,login.token,{role:"readonly",enabled:false},"PATCH");
@@ -63,6 +67,8 @@ module.exports=async function releaseCheck(c) {
     await stop();
     await launch(c.workspaceId);
     await request("/auth/me",401,login.token);
+    const renewed=await request("/auth/login",200,null,{email:"admin@verakis.io",password:"verakis-demo"});
+    assert.equal((await request("/settings",200,renewed.token)).criticalRiskThreshold,90);
     await stop();
     for(const value of [member.password,encryption,viewer.token,login.token]) assert.ok(!output.includes(value),"Secret appeared in API logs");
     await assert.rejects(c.pool.query("UPDATE audit_logs SET action=action WHERE id=(SELECT id FROM audit_logs LIMIT 1)"),/immutable/);

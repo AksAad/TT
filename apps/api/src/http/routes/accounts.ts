@@ -44,11 +44,10 @@ export function registerAccountRoutes(app: FastifyInstance, c: Container): void 
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     const account = await c.repos.accounts.get(id);
     if (!account) throw Errors.notFound("Account", id);
-    const [riskScore, signals, previousValues, scoreHistory, narrative, counterfactual, outreach, tasks] =
+    const [riskScore, signals, scoreHistory, narrative, counterfactual, outreach, tasks] =
       await Promise.all([
         c.repos.scores.latest(id),
-        c.repos.signals.latestForAccount(id),
-        c.repos.signals.previousValuesForAccount(id),
+        c.repos.signals.comparisonsForAccount(id),
         c.repos.scores.history(id, 60),
         c.repos.narratives.latest(id),
         c.repos.counterfactuals.latest(id),
@@ -61,13 +60,11 @@ export function registerAccountRoutes(app: FastifyInstance, c: Container): void 
       signals: signals.map((s) => {
         const def = getSignalType(s.type);
         return {
-          type: s.type,
+          ...s,
           label: def?.label ?? s.type,
           category: def?.category ?? "custom",
           unit: def?.unit ?? "count",
-          value: s.value,
-          previousValue: previousValues[s.type] ?? null,
-          observedAt: s.observedAt,
+          direction: def?.direction ?? null,
         };
       }),
       scoreHistory: scoreHistory

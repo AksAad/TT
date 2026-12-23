@@ -30,17 +30,37 @@ export class SignalRepository {
   async latestForAccount(accountId: string): Promise<Signal[]> {
     const r = await this.pool.query(
       `SELECT DISTINCT ON (type) * FROM signals
-       WHERE account_id = $1 ORDER BY type, observed_at DESC`,
+       WHERE account_id = $1 ORDER BY type, observed_at DESC, ingested_at DESC, id DESC`,
       [accountId]
     );
     return r.rows.map(mapSignal);
+  }
+
+  /** Read each pair together so an intervening sync cannot shift the baseline. */
+  async comparisonsForAccount(accountId: string) {
+    const result = await this.pool.query(
+      `SELECT DISTINCT ON (type) type, value, source, observed_at,
+         lead(value) OVER observations AS previous_value,
+         lead(observed_at) OVER observations AS previous_at
+       FROM signals WHERE account_id = $1 AND observed_at <= now()
+       WINDOW observations AS (PARTITION BY type ORDER BY observed_at DESC, ingested_at DESC, id DESC)
+       ORDER BY type, observed_at DESC, ingested_at DESC, id DESC`, [accountId],
+    );
+    return result.rows.map(row => ({
+      type: row.type as string,
+      source: row.source as string,
+      value: Number(row.value),
+      observedAt: (row.observed_at as Date).toISOString(),
+      previousValue: row.previous_value == null ? null : Number(row.previous_value),
+      previousAt: (row.previous_at as Date | null)?.toISOString() ?? null,
+    }));
   }
 
   /** Second-latest value per type — used as "previous" for delta reporting. */
   async previousValuesForAccount(accountId: string): Promise<Record<string, number>> {
     const r = await this.pool.query(
       `SELECT type, value FROM (
-         SELECT type, value, row_number() OVER (PARTITION BY type ORDER BY observed_at DESC) AS rn
+         SELECT type, value, row_number() OVER (PARTITION BY type ORDER BY observed_at DESC, ingested_at DESC, id DESC) AS rn
          FROM signals WHERE account_id = $1
        ) t WHERE rn = 2`,
       [accountId]

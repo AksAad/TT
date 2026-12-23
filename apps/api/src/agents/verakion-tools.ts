@@ -432,6 +432,8 @@ const scheduleCall: VerakionTool = {
       });
       const stored = await ctx.c.repos.scheduledCalls.insert({
         accountId,
+        subject: `Customer Success Review — ${account.name}`,
+        eventLink: event.htmlLink,
         outreachId: null,
         provider: "google",
         externalEventId: event.eventId,
@@ -469,6 +471,8 @@ const scheduleCall: VerakionTool = {
     );
     const stored = await ctx.c.repos.scheduledCalls.insert({
       accountId,
+      subject: "Customer Success Review",
+      eventLink: null,
       outreachId: null,
       provider: "teams_deeplink",
       externalEventId: null,
