@@ -58,7 +58,12 @@ it("checks both calendars across DST and only writes conflict-free moves",async(
 
 // Explicit opt-in, one isolated connection. All writes target shadow tables
 // that vanish with the session. LIKE INCLUDING ALL omits foreign keys.
-it.skipIf(process.env.VERAKIS_COMM_TEST!=="1" || !process.env.DATABASE_URL?.includes("@127.0.0.1:54936/"))
+const localFixture=()=> {
+  if(process.env.VERAKIS_COMM_TEST!=="1" || !process.env.DATABASE_URL) return false;
+  const url=new URL(process.env.DATABASE_URL);
+  return ["127.0.0.1","localhost"].includes(url.hostname) && !url.searchParams.has("host");
+};
+it.skipIf(!localFixture())
   ("reconciles reminders and replies, rejects recipient edits and claims delivery once",async()=>{
     const pool=new Pool({connectionString:process.env.DATABASE_URL,max:1});
     const app=Fastify();

@@ -192,6 +192,7 @@ async function exercise(c) {
     try {
       c.scheduler.register(c.agents.filter(a=>a.manifest.id==="save-playbook"));
       await exercise(c);
+      await require("./release-check.cjs")(c);
     } finally { c.scheduler.stop();await c.pool.end(); }
   } finally {
     if(created) await admin.query("DROP DATABASE "+db);

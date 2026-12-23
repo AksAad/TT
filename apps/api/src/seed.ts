@@ -113,6 +113,7 @@ function noise(seed: number, day: number): number {
 }
 
 async function main(): Promise<void> {
+  if(process.env.NODE_ENV==="production") throw new Error("Demo seeding is disabled in production.");
   const config = loadConfig();
   const migrationPool = new Pool({ connectionString: config.DATABASE_URL });
   try {

@@ -9,34 +9,34 @@ Verakis helps a Customer Success manager find likely churn, identify causes and 
 |Phase and capability|Status|Contract and remaining scope|
 |---|---|---|
 |0 Recovery|IMPLEMENTED|Audit, baseline build, isolated DB, tests, sign-in, visual inspection, feature specs and decision record.|
-|1 API and persistence|PARTIAL|Fastify REST /api/v1, Swagger, PostgreSQL repositories, typed validation, migrations, event bus, graceful shutdown and scheduler. Verify full authorization and failure paths.|
-|1 Desktop|PARTIAL|Secure Electron launch into Verakion, login when necessary, local preferences, reliable close, resize, navigation, light-only materials, keyboard and reduced motion.|
+|1 API and persistence|IMPLEMENTED (local)|Fastify REST /api/v1, Swagger, PostgreSQL repositories, typed validation, migrations, event bus, graceful shutdown and scheduler. Verify full authorization and failure paths.|
+|1 Desktop|IMPLEMENTED (Windows)|Secure Electron launch into Verakion, login when necessary, local preferences, reliable close, resize, navigation, light-only materials, keyboard and reduced motion.|
 |1 Sign-in|IMPLEMENTED|Password login verified using the isolated fixture.|
 |2 Chat|PARTIAL|New, list, archive, search, reload threads, context summaries, structured streaming, account references, live tool steps, past trace, errors and retries. Ask about risk, reasons, exposure, next actions, recent communications and pending approvals.|
 |2 Desktop workspace|IMPLEMENTED|Chat-first signed-in route, light materials, visible composer, briefing disclosure, account suggestions, title and summary search, restored threads, recorded execution details and links to all nine areas. Tested in Electron.|
 |2 Voice|IMPLEMENTED (Windows demo)|Permission, editable interim and final transcript, stop, errors and unsupported states via replaceable speech adapter.|
-|2 Verakion operations|IMPLEMENTED (demo)|Seven views, including tasks, automated playbooks, progress, approval decisions, memory and tool execution.|
-|3 Agent directory and crews|PARTIAL|Ten crews and fifteen agents in specs/03-crews.md. Directory, detail, capabilities, tools, status, history and observability must reflect actual runs.|
-|3 Coordination|PARTIAL|Delegation, persistent shared context, memory, goals, A2A, events, trace, retries, approval and failure handling.|
-|3 MCP and goal engine|NOT IMPLEMENTED|Discoverable permissioned tool registry, goals and workflow plugins.|
+|2 Verakion operations|IMPLEMENTED (demo)|Eight views, including goals, tasks, automated playbooks, progress, approval decisions, memory and tool execution.|
+|3 Agent directory and crews|IMPLEMENTED|Ten crews and fifteen agents in specs/03-crews.md. Directory, detail, capabilities, tools, status, history and observability must reflect actual runs.|
+|3 Coordination|IMPLEMENTED (local)|Delegation, persistent shared context, memory, goals, A2A, events, trace, retries, approval and failure handling.|
+|3 MCP and goal engine|IMPLEMENTED (local)|Authenticated JSON-RPC discovery and calls, 11 local tools for managers, allowlisted upstream reads and three fixed goal workflows.|
 |3 AI providers|PARTIAL|Deterministic development provider, live provider selection, streaming, structured results, calls, agent execution, embeddings and speech. Server keys only.|
 |4 Accounts|PARTIAL|ID, name, MRR, renewal date, industry, plan, health score, CS owner, champion, decision maker, last activity. Search, sort, filter, segment. Detail combines revenue, contacts, stakeholders, usage, engagement, support, communications, meetings, diagnosis, next actions, playbooks, tasks, workflows, timeline and audit.|
 |4 Risk engine|IMPLEMENTED|Weighted product, support and relationship contributions, missing-signal normalization, category boundaries and counterfactuals. Tested in packages/scoring.|
-|4 Health and revenue|PARTIAL|Configurable health distinct from risk. Include usage, engagement, support, sentiment, renewal, billing, stakeholders and history. Explain missing inputs. Sum actual MRR, annualize recurring MRR by 12, separate exposure from measured recovery.|
+|4 Health and revenue|IMPLEMENTED (local)|Configurable health distinct from risk. Include usage, engagement, support, sentiment, renewal, billing, stakeholders and history. Explain missing inputs. Sum actual MRR, annualize recurring MRR by 12, separate exposure from measured recovery.|
 |4 Segments|IMPLEMENTED|Dynamic criteria, custom filters, saved definitions, distribution of revenue and risk.|
-|5 Dashboard|PARTIAL|Executive summary, health distribution, ranked risks, ARR at risk, renewals, recovery, agent and workflow activity.|
+|5 Dashboard|IMPLEMENTED (local)|Executive summary, health distribution, ranked risks, ARR at risk, renewals, recovery, agent and workflow activity.|
 |5 Reports|IMPLEMENTED (demo)|Executive, churn, risk, revenue, health, agent performance, workflow effectiveness, drift and measured recovery outcomes.|
-|5 Operations|PARTIAL|Approval inbox, tasks, reminders, activity timelines and ownership. No synthetic activity.|
+|5 Operations|IMPLEMENTED (local)|Approval inbox, tasks, reminders, activity timelines and ownership. No synthetic activity.|
 |6 Integrations|PARTIAL|Google consent/callback, encrypted tokens, refresh, reconnect, disconnect/revoke, scope management. CSV and extensible CRM, usage and support adapters.|
 |6 Live Google and model validation|BLOCKED|Authorized test accounts and provider configuration required for live verification. Local adapters must identify themselves.|
-|6 Gmail|PARTIAL|Thread retrieval, search, account matching, summaries, personalized drafting, recipient validation, scheduling, conditional sequences, reminders, delivery, reply cancellation and retries. Draft only, explicit approval or authorized automatic.|
-|6 Calendar|PARTIAL|Discover calendars, read events, availability, conflicts, invitations, time zones, create, move, cancel, reminders, account history, briefing and post-meeting tasks.|
-|6 Integrated recovery|NOT IMPLEMENTED|Detect decline or unanswered thread, diagnose, draft, authorize outreach, propose slots, confirm, automatically book within policy, update timeline, brief and schedule follow-up. Deduplicate, suppress, cancel, retry within limits and audit each step.|
-|7 Audit|PARTIAL|Agent actions, executions, approvals, workflow, integration and security events with tamper protection.|
+|6 Gmail|IMPLEMENTED (isolated adapters)|Thread retrieval, search, account matching, summaries, personalized drafting, recipient validation, scheduling, conditional sequences, reminders, delivery, reply cancellation and retries. Draft only, explicit approval or authorized automatic.|
+|6 Calendar|IMPLEMENTED (isolated adapters)|Discover calendars, read events, availability, conflicts, invitations, time zones, create, move, cancel, reminders, account history, briefing and post-meeting tasks.|
+|6 Integrated recovery|IMPLEMENTED (isolated adapters)|Detect decline or unanswered thread, diagnose, draft, authorize outreach, propose slots, confirm, automatically book within policy, update timeline, brief and schedule follow-up. Deduplicate, suppress, cancel, retry within limits and audit each step.|
+|7 Audit|IMPLEMENTED (local)|Agent actions, executions, approvals, workflow, integration and security events with tamper protection.|
 |7 Settings|PARTIAL|Organization, roles, users, permissions, provider, autonomy, integrations and application preferences.|
 |7 Security|PARTIAL|Authentication, server RBAC, token protection, input validation, safe tools and secrets. Verify authorization at execution time and bounded failure recovery.|
-|7 Tenant isolation|NOT IMPLEMENTED|Scope every resource, job, integration, memory and audit read/write by organization.|
-|8 Delivery|NOT IMPLEMENTED|End-to-end, load, accessibility and security checks, production packaging, launch guide and final requirement audit.|
+|7 Tenant isolation|IMPLEMENTED (database per organization)|Separate the database, signing keys and API per organization. Pin workspace identity before production startup. Shared-database tenancy is unsupported.|
+|8 Delivery|UNSIGNED WINDOWS CANDIDATE|End-to-end, load, accessibility and security checks, production packaging, launch guide and final requirement audit.|
 
 ## Roles, architecture and journeys
 
@@ -68,7 +68,7 @@ Dictate up to one minute, stop, edit, then send. Start Listen on any saved assis
 
 ### Portfolio and agent operations
 
-Segments computes membership at request time, using 100 minus risk for health, $10k for high MRR, a 90-day renewal horizon and <30 sessions for low engagement. Reports compare observed scores without inferring causation. Crews show registered agents and user-owned traces. Four proposed roles remain inactive.
+Segments computes membership at request time, using 100 minus risk for health, $10k for high MRR, a 90-day renewal horizon and <30 sessions for low engagement. Reports compare observed scores without inferring causation. Crews show registered agents and user-owned traces. All nine specialists are now registered and tested.
 
 ### Contextual help and visual consistency
 

@@ -1,5 +1,9 @@
 # Verakis session context
 
+## Governance verification
+
+Use the migration CLI to provision a fresh database before pinning its workspace identity. Never run the demo seeder on an organization database. The production-mode smoke runs inside the disposable journey and uses generated keys. See specs/07-governance.md.
+
 ## Memory retrieval
 
 Ask “What do you remember about Acme?” to filter active notes by topic. Test through POST /api/v1/verakion/stream and the actor's /api/v1/verakion/memory records. Approval records never enter the search index.

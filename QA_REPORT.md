@@ -1,5 +1,9 @@
 # Verakis functional QA
 
+## Deployment isolation
+
+Production mode was exercised locally on a disposable PostgreSQL database. A foreign workspace refused startup, read-only discovery excluded writes, a viewer could not create goals, disabling a member invalidated their session and rotating the JWT secret invalidated prior tokens. Captured logs excluded the tested credentials. Audit updates were rejected and the TRUNCATE guard was present. All 250 package tests passed after these changes.
+
 ## Memory and goal acceptance
 
 250 tests passed across nine packages with the optional communication fixture enabled. The disposable journey passed again after the memory change. A separate authenticated check created a unique note, retrieved it by topic over the chat stream and removed it. A chat instruction completed a four-agent account review. Desktop checks passed for the Windows voice helper with synthetic input, microphone denial, transcript editing and playback controls. No physical microphone or customer data was used.

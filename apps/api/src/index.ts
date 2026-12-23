@@ -50,6 +50,14 @@ async function main(): Promise<void> {
   {
     const migrationPool = new Pool({ connectionString: config.DATABASE_URL });
     try {
+      // Provision new workspaces with the migration CLI. Never mutate a different
+      // organization's database before checking the deployment's identity.
+      if(config.NODE_ENV==="production" || config.WORKSPACE_ID) {
+        if(!config.WORKSPACE_ID) throw new Error("WORKSPACE_ID is required in production.");
+        const identity=await migrationPool.query("SELECT id FROM workspace_identity");
+        if(identity.rows[0]?.id!==config.WORKSPACE_ID)
+          throw new Error("Configured workspace does not match this database.");
+      }
       const ran = await runMigrations(migrationPool, defaultMigrationsDir());
       console.log(ran.length ? `Applied migrations: ${ran.join(", ")}` : "Database up to date");
     } finally {
