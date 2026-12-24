@@ -453,6 +453,7 @@ describe("automatic schedule_call with a mock Google adapter", () => {
       google: { status: async () => ({ connected: true }), getAccessToken: async () => "mock" },
       repos: {
         users: { get: async () => ({ role,enabled:true }) },
+        settings: { get: async () => true },
         approvalPolicies: { resolve: async () => mode ? { mode } : null },
         accounts: { get: async () => ({ id: "a", name: "Test", mrr: 0 }) },
         scores: { latest: async () => null }, scheduledCalls: { insert },

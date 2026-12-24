@@ -4,8 +4,10 @@ import { Errors } from "@verakis/core";
 import type { Container } from "../../container";
 import { signToken, verifyPassword } from "../auth";
 import { publicUser } from "../../repositories/users";
+import { registerSetup } from "./setup";
 
 export function registerAuthRoutes(app: FastifyInstance, c: Container): void {
+  registerSetup(app, c);
   const attempts = new Map<string,{count:number;until:number}>();
   app.post("/api/v1/auth/login", async (req,reply) => {
     const now=Date.now();

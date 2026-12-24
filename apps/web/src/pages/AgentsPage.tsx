@@ -4,7 +4,7 @@ import { Crews } from "../components/Crews";
 import { Link, useSearchParams } from "react-router-dom";
 import "./agents.css";
 import { useEffect, useState } from "react";
-import { api } from "../api/client";
+import { api, request } from "../api/client";
 import type { AgentRun } from "../api/types";
 import { ErrorPanel } from "../components/ErrorPanel";
 import { StatusChip } from "../components/StatusChip";
@@ -103,7 +103,62 @@ const sections = [
   ["background", "Background agents", "Check schedules and event triggers, or start an eligible run."],
   ["runs", "Recent runs", "Review the latest 20 background runs and their results."],
   ["delegations", "Delegations", "See which specialists and tools Verakion used for each request."],
+  ["permissions", "Permissions", "Control which agents may run in this organization."],
 ] as const;
+
+type AgentPermission = {
+  id: string;
+  crew: string;
+  kind: "Background" | "Specialist";
+  name: string;
+  description: string;
+  tools: string[];
+  enabled: boolean;
+};
+
+function AgentPermissions({ refresh }: { refresh: () => void }) {
+  const admin = useAuth().user?.role === "admin";
+  const path = "/api/v1/agents/permissions";
+  const list = useQuery(() => request<{items:AgentPermission[]}>(path));
+  const [notice, setNotice] = useState("");
+  const changes = useMutation((item: AgentPermission) =>
+    request<{enabled:boolean}>(path + "/" + encodeURIComponent(item.id), {
+      method: "PATCH", body: { enabled: !item.enabled },
+    }));
+  async function toggle(item: AgentPermission) {
+    setNotice("");
+    const saved = await changes.run(item);
+    if (!saved) return;
+    setNotice(item.name + (saved.enabled ? " enabled." : " paused."));
+    list.refetch();
+    refresh();
+  }
+  return <section className="agent-surface permission-list" aria-label="Agent permissions">
+    <div>
+      <p>Pausing a background agent stops new manual, scheduled and event runs. Pausing a specialist blocks its delegated work and listed tools across goals, chat and local MCP.</p>
+      <p className="muted">Actions already underway can finish. Pausing shared tools can affect other agents. Direct account controls follow user roles.</p>
+      {!admin && <p>Only administrators can change these permissions.</p>}
+      <span role="status">{notice}</span>
+      {list.loading && !list.data && <Loading label="Loading permissions…" />}
+      {list.error != null && <ErrorPanel error={list.error} onRetry={list.refetch} />}
+      {changes.error != null && <ErrorPanel error={changes.error} />}
+    </div>
+    {list.data?.items.map(item => <div key={item.id} className="permission-row">
+      <div>
+        <small className="muted">{item.crew} · {item.kind}</small>
+        <strong>{item.name}</strong>
+        <p>{item.description}</p>
+        {!!item.tools.length && <small className="muted">Tools · {item.tools.map(name=>name.replace(/_/g," ")).join(", ")}</small>}
+      </div>
+      <span>{item.enabled ? "Enabled" : "Paused"}</span>
+      {admin && <button className="btn sm" type="button" onClick={()=>void toggle(item)}
+        aria-label={(item.enabled ? "Pause " : "Enable ") + item.name}
+        disabled={changes.pending || list.loading || list.error != null}>
+        {item.enabled ? "Pause" : "Enable"}
+      </button>}
+    </div>)}
+  </section>;
+}
 
 export function AgentsPage() {
   const [params, setParams] = useSearchParams();
@@ -176,12 +231,13 @@ export function AgentsPage() {
         {section === "delegations" && <Link to="/?view=tools">Available tools</Link>}
       </div>
 
-      {section !== "delegations" && section !== "runs" && <>
+      {section === "permissions" && <AgentPermissions refresh={agents.refetch} />}
+      {(section === "crews" || section === "background") && <>
       {agents.error != null && <ErrorPanel error={agents.error} onRetry={agents.refetch} />}
       {agents.loading && <Loading label="Loading agents…" />}
       {agents.data && agents.data.items.length === 0 && <Empty label="No agents registered." />}
       </>}
-      {section !== "delegations" && runs.error != null && <ErrorPanel error={runs.error} onRetry={runs.refetch} />}
+      {section !== "permissions" && section !== "delegations" && runs.error != null && <ErrorPanel error={runs.error} onRetry={runs.refetch} />}
       {((section === "crews" && agents.data) || section === "delegations") &&
         <Crews view={section} agents={agents.data?.items ?? []} runs={runs.data?.items ?? []}
           refresh={() => { agents.refetch(); runs.refetch(); }} />}
@@ -307,11 +363,11 @@ export function AgentsPage() {
                       <button
                         type="button"
                         className="btn sm"
-                        disabled={!canRun || runningId !== null || isRunning || isEventDriven || (recovery && !accountId)}
+                        disabled={!a.enabled || !canRun || runningId !== null || isRunning || isEventDriven || (recovery && !accountId)}
                         title={isEventDriven ? `Event-driven. Runs automatically on: ${a.subscribesTo.join(", ")}` : undefined}
                         onClick={() => onRun(a.id)}
                       >
-                        {isEventDriven ? "Event-driven" : isRunning ? "Running…" : "Run now"}
+                        {!a.enabled ? "Paused" : isEventDriven ? "Event-driven" : isRunning ? "Running…" : "Run now"}
                       </button>
                     </td>
                   </tr>

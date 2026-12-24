@@ -5,13 +5,17 @@
  */
 import type { AgentContext, AgentPlugin, AgentRun, AgentServices, AuditSink, EventBus } from "@verakis/core";
 import type { AgentRunRepository } from "../repositories/agent-runs";
+import type { SettingsRepository } from "../repositories/settings";
+import type { UserRepository } from "../repositories/users";
+import { requireAgent } from "./permissions";
 
 export class AgentRunner {
   constructor(
     private runs: AgentRunRepository,
     private audit: AuditSink,
     private services: AgentServices,
-    private events: EventBus
+    private events: EventBus,
+    private access: {settings: SettingsRepository; users: UserRepository}
   ) {}
 
   async run(
@@ -20,6 +24,7 @@ export class AgentRunner {
     triggeredBy: string,
     params: Record<string, unknown> = {}
   ): Promise<AgentRun> {
+    await requireAgent(this.access.settings, agent.manifest.id);
     if (await this.runs.isRunning(agent.manifest.id)) {
       const existing = await this.runs.latestForAgent(agent.manifest.id);
       if (existing) return existing; // do not double-run a busy agent
@@ -73,6 +78,12 @@ export class AgentRunner {
         throw new Error(`Validation failed: ${validation.errors.join("; ")}`);
       }
       await this.runs.updateProgress(run.id, "running");
+      await requireAgent(this.access.settings, agent.manifest.id);
+      if (trigger === "manual") {
+        const user = await this.access.users.get(triggeredBy);
+        if (!user?.enabled || !["admin","cs_manager","cs_leadership","revops"].includes(user.role))
+          throw new Error("Manual agent run requires an active workspace manager.");
+      }
       const result = await agent.execute(ctx);
       const summary = agent.summarize(result);
       const finished = await this.runs.finish(

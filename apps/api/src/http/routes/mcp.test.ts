@@ -6,7 +6,7 @@ import type { Container } from "../../container";
 import { externalConfig, externalMcp, mcpVersion } from "../../integrations/mcp-client";
 
 const url="/api/v1/mcp",accountId=randomUUID(),userId=randomUUID();
-function fixture(role="cs_manager",mode="") {
+function fixture(role="cs_manager",mode="",paused="") {
   const app=Fastify();
   const ledger=new Map<string,{digest:string;response?:unknown}>();
   const create=vi.fn(async (t:{title:string})=>({...t,id:randomUUID()}));
@@ -15,6 +15,7 @@ function fixture(role="cs_manager",mode="") {
   const c={
     config:{WEB_BASE_URL:"http://localhost:3000",NODE_ENV:"test"},
     repos:{
+      settings:{get:async(key:string)=>key!=="agent.enabled."+paused},
       users:{get:async()=>({id:userId,role,enabled:true})},
       accounts:{get:async()=>({id:accountId,name:"Demo"}),all:async()=>[{id:accountId,name:"Demo",mrr:42000}]},
       scores:{allLatest:async()=>[{accountId,score:75}]},
@@ -50,6 +51,15 @@ function fixture(role="cs_manager",mode="") {
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 
 describe("authenticated MCP transport and dispatch",()=>{
+  it("removes paused specialists from discovery and blocks direct calls",async()=>{
+    const {app,rpc,invoke,create}=fixture("admin","","task_agent");
+    const tools=(await rpc("tools/list")).result.tools;
+    expect(tools.some((tool:{name:string})=>tool.name==="create_task")).toBe(false);
+    expect(tools.some((tool:{name:string})=>tool.name==="schedule_call")).toBe(true);
+    expect((await invoke("create_task",{accountId,title:"Run",requestId:randomUUID()})).isError).toBe(true);
+    expect(create).not.toHaveBeenCalled();
+    await app.close();
+  });
   it("negotiates tools, acknowledges notifications without writes and declines an SSE-only connection",async()=>{
     const {app,rpc,create}=fixture();
     const init=await rpc("initialize",{protocolVersion:mcpVersion,clientInfo:{name:"tests",version:"1"},capabilities:{}});

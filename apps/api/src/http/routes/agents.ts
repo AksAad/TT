@@ -3,12 +3,57 @@ import { z } from "zod";
 import { Errors } from "@verakis/core";
 import type { Container } from "../../container";
 import { requireRole } from "../auth";
+import { agentEnabled, permissionKey, toolOwners } from "../../agents/permissions";
+import { SUBAGENT_REGISTRY } from "../../agents/subagents";
+import { crews } from "../../agents/goals";
 
 export function registerAgentRoutes(app: FastifyInstance, c: Container): void {
+  const directory = crews.flatMap(([crew, purpose, members]) => members.map(id => {
+    const plugin = c.agents.find(a => a.manifest.id === id);
+    return {
+      id, crew, name: plugin?.manifest.name ?? id.replace(/_/g," "),
+      kind: plugin ? "Background" : "Specialist",
+      description: SUBAGENT_REGISTRY.get(id)?.description ?? purpose,
+      tools: [...toolOwners].filter(([,owner]) => owner === id).map(([tool]) => tool),
+    };
+  }));
+
+  app.get("/api/v1/agents/permissions", async () => {
+    const {rows} = await c.pool.query<{key:string;value:unknown}>(
+      "SELECT key,value FROM app_settings WHERE key=ANY($1::text[])",
+      [directory.map(item => permissionKey(item.id))],
+    );
+    const paused = new Set(rows.filter(row => row.value !== true).map(row => row.key));
+    return { items: directory.map(item => ({...item, enabled: !paused.has(permissionKey(item.id))})) };
+  });
+
+  app.patch("/api/v1/agents/permissions/:id", { preHandler: requireRole("admin") }, async req => {
+    const { id } = req.params as { id: string };
+    if (!directory.some(item => item.id === id)) throw Errors.notFound("Agent", id);
+    const { enabled } = z.object({enabled:z.boolean()}).strict().parse(req.body);
+    // Require the current admin and deployment identity at the point of mutation.
+    // Commit the permission and immutable audit entry in one statement.
+    const result = await c.pool.query(`
+      WITH changed AS (
+        INSERT INTO app_settings(key,value)
+        SELECT $1::text,to_jsonb($2::boolean) FROM users u CROSS JOIN workspace_identity w
+        WHERE u.id=$3::uuid AND u.enabled AND u.role='admin' AND w.id=$4::uuid
+        ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value
+        RETURNING value
+      )
+      INSERT INTO audit_logs(actor_type,actor_id,action,trigger,inputs,outputs,approval_decision,outcome)
+      SELECT 'user',($3::uuid)::text,'agent.permission_changed','manual',
+             jsonb_build_object('agentId',$5::text),jsonb_build_object('enabled',value),'not_required','success'
+      FROM changed`, [permissionKey(id),enabled,req.user!.id,c.workspaceId,id]);
+    if (!result.rowCount) throw Errors.forbidden("change agent permissions");
+    return {id,enabled};
+  });
+
   app.get("/api/v1/agents", async () => {
     const items = await Promise.all(
       c.agents.map(async (a) => ({
         id: a.manifest.id,
+        enabled: await agentEnabled(c.repos.settings, a.manifest.id),
         name: a.manifest.name,
         version: a.manifest.version,
         schedule: a.schedule,

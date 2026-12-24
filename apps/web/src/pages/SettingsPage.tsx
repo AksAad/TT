@@ -3,7 +3,7 @@ import { HealthWeightsSettings } from "../components/Intelligence";
 import { Link, useSearchParams } from "react-router-dom";
 import "./settings.css";
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiError, api } from "../api/client";
+import { ApiError, api, request } from "../api/client";
 import type { ChurnDefinition } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorPanel } from "../components/ErrorPanel";
@@ -74,7 +74,10 @@ export function SettingsPage() {
       )}
       {loading && <Loading label="Loading settings…" />}
 
-      {section==="connections" && <GoogleConnectPanel />}
+      {section==="connections" && <>
+        {admin && <GoogleClientSettings/>}
+        <GoogleConnectPanel />
+      </>}
 
       {data && (
         <>
@@ -372,8 +375,44 @@ function describeGoogleError(code: string): { message: string; recovery: string 
   }
 }
 
+function GoogleClientSettings() {
+  const path="/api/v1/workspace/google";
+  type Status = {configured:boolean; secure:boolean; managed:boolean; redirectUri:string};
+  const {data,error,refetch}=useQuery(()=>request<Status>(path));
+  const save=useMutation((body:{clientId:string;clientSecret:string})=>request<Status>(path,{method:"PUT",body}));
+  const [saved,setSaved]=useState(false);
+  async function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaved(false);
+    const form=event.currentTarget;
+    const fields=new FormData(form);
+    const result=await save.run({clientId:String(fields.get("clientId")),clientSecret:String(fields.get("clientSecret"))});
+    if (result) {form.reset();setSaved(true);refetch();}
+  }
+  if (error) return <ErrorPanel error={error} onRetry={refetch}/>;
+  if (!data) return <Loading label="Checking OAuth settings…"/>;
+  return <section className="panel">
+    <h2 className="section-label">Google OAuth client · {data.configured?"Configured":"Not configured"}</h2>
+    <p>Enable Gmail and Calendar in Google Cloud and register this redirect URI for the organization’s OAuth web client.</p>
+    <code style={{overflowWrap:"anywhere",userSelect:"all"}}>{data.redirectUri}</code>
+    {data.managed ? <p>Managed by the deployment administrator.</p> :
+      !data.secure ? <p>This deployment needs a private encryption key before saving credentials.</p> :
+      <form className="op-editor" onSubmit={submit}>
+        <label>Client ID<input name="clientId" required maxLength={255} autoComplete="off"/></label>
+        <label>Client secret<input name="clientSecret" type="password" required minLength={8} maxLength={512} autoComplete="off"/></label>
+        <button type="submit" className="btn primary" disabled={save.pending}>{save.pending?"Saving…":"Save OAuth client"}</button>
+      </form>}
+    {save.error != null && <ErrorPanel error={save.error}/>}
+    {saved && <p role="status">Client saved. Connect your Google account below to verify access.</p>}
+  </section>;
+}
+
 function GoogleConnectPanel() {
   const status = useQuery(() => api.getGoogleStatus(), []);
+  useEffect(()=>{
+    window.addEventListener("focus",status.refetch);
+    return ()=>window.removeEventListener("focus",status.refetch);
+  },[status.refetch]);
   const start = useMutation(() => api.startGoogleConnect(window.location.pathname));
   const disconnect = useMutation(() => api.disconnectGoogle());
   // Reflect ?google=connected / ?google_error=… from the OAuth callback redirect.
@@ -409,7 +448,10 @@ function GoogleConnectPanel() {
   async function onConnect() {
     setCallbackError(null);
     const result = await start.run();
-    if (result?.url) window.location.assign(result.url);
+    if (result?.url) {
+      if (location.protocol === "verakis:") window.open(result.url,"_blank","noopener,noreferrer");
+      else window.location.assign(result.url);
+    }
   }
 
   async function onDisconnect() {

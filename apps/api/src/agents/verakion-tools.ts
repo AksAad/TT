@@ -42,12 +42,14 @@
 import { z } from "zod";
 import type { Container } from "../container";
 import { computeImpact } from "../services/impact-score";
+import { requireAgent, toolOwners } from "./permissions";
 
 export interface VerakionContext {
   c: Container;
   userId: string;
   threadId: string;
   approvedByUser?: boolean;
+  delegateId?: string;
 }
 
 export interface PlanProposal {
@@ -609,7 +611,33 @@ const ALL: VerakionTool[] = [
   probeConnectorHealth,
 ];
 
-export const TOOL_REGISTRY = new Map(ALL.map((t) => [t.name, t]));
+export const TOOL_REGISTRY = new Map<string, VerakionTool>();
+for (const tool of ALL) {
+  const owner = toolOwners.get(tool.name);
+  if (!owner) throw new Error("Missing permission owner for " + tool.name);
+  const check = async (ctx:VerakionContext) => {
+    await requireAgent(ctx.c.repos.settings, owner);
+    if (ctx.delegateId && ctx.delegateId !== owner) {
+      await requireAgent(ctx.c.repos.settings, ctx.delegateId);
+    }
+    const actor = await ctx.c.repos.users.get(ctx.userId);
+    const manager = actor && ["admin","cs_manager","cs_leadership","revops"].includes(actor.role);
+    const viewerRead = actor?.role === "readonly" && readOnlyTools().has(tool.name)
+      && !["query_audit","probe_connector_health"].includes(tool.name);
+    if (!actor?.enabled || !(manager || viewerRead)) throw new Error("Workspace access changed. Check your permissions.");
+  };
+  TOOL_REGISTRY.set(tool.name, {
+    ...tool,
+    async plan(ctx, args) {
+      await check(ctx);
+      return tool.plan(ctx, args);
+    },
+    async execute(ctx, args) {
+      await check(ctx);
+      return tool.execute(ctx, args);
+    },
+  });
+}
 
 export function listTools(): Array<{ name: string; description: string; requiresApproval: boolean }> {
   return ALL.map((t) => ({

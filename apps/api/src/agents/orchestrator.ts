@@ -21,6 +21,7 @@ import type { Container } from "../container";
 import type { AgentEvent } from "./agent-loop";
 import { runAgentLoop } from "./agent-loop";
 import { SUBAGENT_REGISTRY, toolsForSubagent } from "./subagents";
+import { agentEnabled } from "./permissions";
 import { subagentLabel, type OrchestratorPhase } from "./verakion-tools";
 import type { VerakionContext } from "./verakion-tools";
 
@@ -167,6 +168,7 @@ export async function* runOrchestrator(
   const onDelegate = async (subagent: string, task: string): Promise<string> => {
     const def = SUBAGENT_REGISTRY.get(subagent);
     if (!def) return `Unknown subagent: ${subagent}`;
+    if (!await agentEnabled(c.repos.settings, subagent)) return "Specialist paused by workspace administrator.";
     const tools = toolsForSubagent(subagent);
     const it = runAgentLoop({
       client,
@@ -174,7 +176,7 @@ export async function* runOrchestrator(
       systemPrompt: def.systemPrompt,
       initialUser: task,
       tools,
-      ctx,
+      ctx: {...ctx,delegateId:subagent},
       maxIterations: def.maxIterations,
       plans: c.repos.agentPlans,
       executions: c.repos.agentExecutions,

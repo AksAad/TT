@@ -29,6 +29,7 @@ function makeFixture(opts: { userExists?: boolean; upsertThrows?: boolean } = {}
   const upserts: UpsertCall[] = [];
   const auditRecords: Array<Record<string, unknown>> = [];
   const c = {
+    workspaceId:"workspace-a",
     config: {
       JWT_SECRET: SECRET,
       GOOGLE_CLIENT_ID: "cid",
@@ -48,7 +49,7 @@ function makeFixture(opts: { userExists?: boolean; upsertThrows?: boolean } = {}
     repos: {
       users: {
         get: vi.fn(async (id: string) =>
-          (opts.userExists ?? true) ? { id, email: "u@test", name: "U", role: "admin" } : null,
+          (opts.userExists ?? true) ? { id, email: "u@test", name: "U", role: "admin",enabled:true,sessionVersion:1 } : null,
         ),
       },
       googleTokens: {
@@ -70,9 +71,9 @@ function makeFixture(opts: { userExists?: boolean; upsertThrows?: boolean } = {}
 
 function signState(payload: { sub: string; r?: string; cid?: string }): string {
   return jwt.sign(
-    { sub: payload.sub, nonce: "n", r: payload.r ?? "/settings", cid: payload.cid ?? "test-cid" },
+    { sub: payload.sub, nonce: "n", r: payload.r ?? "/settings", cid: payload.cid ?? "test-cid",version:1,clientId:"cid" },
     SECRET,
-    { expiresIn: "10m" },
+    { expiresIn: "10m", issuer:"verakis-google", audience:"workspace-a" },
   );
 }
 
@@ -104,6 +105,32 @@ describe("GET /api/v1/integrations/google/callback", () => {
   afterEach(async () => {
     vi.unstubAllGlobals();
     if (app) await app.close();
+  });
+
+  it("rejects a different workspace's signed state before exchange", async () => {
+    const fx=makeFixture();
+    fx.c.workspaceId="workspace-b";
+    fx.c.config.WEB_BASE_URL="verakis://workspace";
+    app=await makeApp(fx.c);
+    const fetchSpy=vi.fn();
+    vi.stubGlobal("fetch",fetchSpy);
+    const state=signState({sub:"user-1"});
+    const res=await app.inject({method:"GET",url:`/api/v1/integrations/google/callback?code=abc&state=${state}`});
+    expect(res.body).toContain("connection failed");
+    expect(res.headers.location).toBeUndefined();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("returns a static desktop confirmation after connecting", async () => {
+    const fx=makeFixture();
+    fx.c.config.WEB_BASE_URL="verakis://workspace";
+    app=await makeApp(fx.c);
+    mockFetch({jsonBody:{access_token:"at",refresh_token:"rt",scope:"openid",token_type:"Bearer",expires_in:3600}});
+    const state=signState({sub:"user-1"});
+    const res=await app.inject({method:"GET",url:`/api/v1/integrations/google/callback?code=abc&state=${state}`});
+    expect(res.body).toContain("Google connected");
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(fx.upserts).toHaveLength(1);
   });
 
   it("happy path: exchanges code, upserts tokens, audits success, redirects with google=connected", async () => {

@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {Link} from "react-router-dom";
 import {request} from "../api/client";
 import {useAuth} from "../auth/AuthContext";
 import {useQuery} from "../hooks/useQuery";
@@ -27,6 +28,7 @@ export function Membership() {
     <p className="muted">Organization ID <code>{data.id}</code></p>
     {problem!=null && <ErrorPanel error={problem}/>}<div role="status">{note}</div>
     {user?.role==="admin" && <>
+      <Link to="/setup">Workspace setup</Link>
       <form className="op-row" onSubmit={e=>{e.preventDefault();void save("",{name:new FormData(e.currentTarget).get("name")});}}>
         <label>Organization name<input name="name" required maxLength={90} defaultValue={data.name}/></label>
         <button className="btn sm" disabled={busy}>Rename workspace</button>

@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { Errors } from "@verakis/core";
 import { TOOL_REGISTRY } from "../../agents/verakion-tools";
+import { agentEnabled, toolOwners } from "../../agents/permissions";
 import type { Container } from "../../container";
 import { externalConfig, externalMcp, mcpVersion, versions } from "../../integrations/mcp-client";
 
@@ -66,8 +67,10 @@ function schema(name:string) {
   return {type:"object",properties,required,oneOf,additionalProperties:false};
 }
 
-async function catalogue(role:string) {
-  const local=[...contracts.keys()].filter(name=>permitted(name,role)).map(name=>({
+async function catalogue(c:Container,role:string) {
+  const owners = [...new Set(toolOwners.values())];
+  const allowed = new Set(await Promise.all(owners.map(async id => await agentEnabled(c.repos.settings,id) ? id : null)));
+  const local=[...contracts.keys()].filter(name=>permitted(name,role) && allowed.has(toolOwners.get(name)!)).map(name=>({
     name,description:TOOL_REGISTRY.get(name)!.description,inputSchema:schema(name),
     annotations:{readOnlyHint:!writes.has(name)},source:"verakis",
   }));
@@ -104,7 +107,7 @@ async function callTool(c:Container,userId:string,role:string,name:string,raw:Re
       state="remote_read";
       return result(remoteResult.result.content.map(block=>block.text).join("\n"));
     }
-    if(!local) return response;
+    if(!local || !await agentEnabled(c.repos.settings,toolOwners.get(name)!)) return response;
     const parsed=contracts.get(name)!.safeParse(raw);
     if(!parsed.success) {
       state="invalid";
@@ -179,7 +182,7 @@ export function registerMcpRoutes(app:FastifyInstance,c:Container):void {
     if(!user?.enabled || !(canWrite(user.role) || user.role==="readonly")) throw Errors.unauthorized();
     return user;
   }
-  app.get(endpoint+"/tools",async req=>catalogue((await actor(req)).role));
+  app.get(endpoint+"/tools",async req=>catalogue(c,(await actor(req)).role));
   app.get(endpoint,async(req,reply)=>{
     await actor(req);
     return reply.header("Allow","POST").code(405).send();
@@ -203,7 +206,7 @@ export function registerMcpRoutes(app:FastifyInstance,c:Container):void {
       }
       if(method==="ping") return ok({});
       if(method==="tools/list") {
-        const {tools}=await catalogue(user.role);
+        const {tools}=await catalogue(c,user.role);
         return ok({tools:tools.map(({source,...entry})=>entry)});
       }
       if(method==="tools/call") {

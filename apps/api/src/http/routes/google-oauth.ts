@@ -28,9 +28,12 @@ import jwt from "jsonwebtoken";
 import { Errors } from "@verakis/core";
 import type { Container } from "../../container";
 import { mailScope,calendarScope } from "../../integrations/communication-google";
+import { registerGoogleClient } from "../../services/google-config";
 import { buildAuthUrl, exchangeCodeForTokens, googleRequest } from "../../integrations/google";
 
 interface OauthStatePayload {
+  version: number;
+  clientId: string;
   sub: string;
   nonce: string;
   r: string;
@@ -39,6 +42,7 @@ interface OauthStatePayload {
 }
 
 export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): void {
+  registerGoogleClient(app,c);
   app.get("/api/v1/auth/google/status", async (req) => {
     if (!req.user) throw Errors.unauthorized();
     const summary = await c.google.status(req.user.id);
@@ -53,17 +57,20 @@ export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): v
     if (!req.user) throw Errors.unauthorized();
     if (!c.google.available()) {
       throw Errors.validation("Google integration is not configured", {
-        recovery: "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the API environment.",
+        recovery: "Ask an administrator to configure Google in Settings under Connections.",
       });
     }
     const body = z.object({ returnTo: z.string().regex(/^\/(?![\/\\])[a-zA-Z0-9_\/-]*$/).default("/"), communication:z.boolean().default(false) }).parse(req.body ?? {});
     const cid = randomBytes(8).toString("hex");
     // Signed state token: identifies the user + carries the SPA return path.
     // Short-lived so a stale OAuth tab can't grant tokens to the wrong user.
+    const member = await c.repos.users.get(req.user.id);
+    if (!member?.enabled) throw Errors.unauthorized();
     const state = jwt.sign(
-      { sub: req.user.id, nonce: cryptoNonce(), r: body.returnTo, cid } satisfies OauthStatePayload,
+      { sub: req.user.id, nonce: cryptoNonce(), r: body.returnTo, cid, version: member.sessionVersion,
+        clientId:c.config.GOOGLE_CLIENT_ID } satisfies OauthStatePayload,
       c.config.JWT_SECRET,
-      { expiresIn: "10m" },
+      { expiresIn: "10m", issuer:"verakis-google", audience:c.workspaceId },
     );
     req.log.info(
       {
@@ -92,25 +99,36 @@ export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): v
   // not authenticated via Authorization header. We rely on the signed `state`
   // token to identify the user.
   app.get("/api/v1/integrations/google/callback", async (req, reply) => {
+    const finish = (path:string,ok=false) => {
+      reply.header("Cache-Control","no-store").header("Referrer-Policy","no-referrer");
+      if (c.config.WEB_BASE_URL !== "verakis://workspace") return reply.redirect(c.config.WEB_BASE_URL+path);
+      return reply.type("text/plain; charset=utf-8").send(ok
+        ? "Google connected. Close this tab and return to Verakis."
+        : "Google connection failed. Close this tab and retry in Verakis under Settings and Connections.");
+    };
     const q = z.object({ code: z.string().optional(), state: z.string(), error: z.string().optional() }).parse(req.query);
     if (q.error) {
       req.log.warn(
         { component: "google_oauth", event: "oauth.callback.received", outcome: "google_denied", googleError: q.error },
         "google oauth callback denied by user",
       );
-      reply.redirect(`${c.config.WEB_BASE_URL}/settings?google_error=${encodeURIComponent(q.error)}`);
+      finish("/settings?google_error=access_denied");
       return;
     }
     if (!q.code) throw Errors.validation("Missing authorization code.");
     let payload: OauthStatePayload;
     try {
-      payload = jwt.verify(q.state, c.config.JWT_SECRET) as OauthStatePayload;
+      payload = jwt.verify(q.state, c.config.JWT_SECRET, {
+        algorithms:["HS256"], issuer:"verakis-google", audience:c.workspaceId,
+      }) as OauthStatePayload;
+      if (!payload.sub || !payload.nonce || !/^\/(?![\/\\])[a-zA-Z0-9_\/-]*$/.test(payload.r) ||
+          payload.clientId !== c.config.GOOGLE_CLIENT_ID) throw Error("Invalid OAuth state.");
     } catch (err) {
       req.log.warn(
         { component: "google_oauth", event: "oauth.callback.state_invalid", err: (err as Error).message },
         "google oauth state failed verification",
       );
-      reply.redirect(`${c.config.WEB_BASE_URL}/settings?google_error=invalid_state`);
+      finish("/settings?google_error=invalid_state");
       return;
     }
     const cid = payload.cid ?? "no-cid";
@@ -141,10 +159,10 @@ export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): v
         "google token exchange ok",
       );
     } catch (err) {
-      const message = (err as Error).message;
+      const message = "Google token exchange failed";
       log.error({ event: "oauth.callback.token_exchange_failed", err: message }, "google token exchange failed");
       await recordFailure(c, payload.sub, "token_exchange_failed", message);
-      reply.redirect(`${c.config.WEB_BASE_URL}/settings?google_error=${encodeURIComponent(message)}`);
+      finish("/settings?google_error=token_exchange_failed");
       return;
     }
 
@@ -152,10 +170,10 @@ export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): v
     // between /start and /callback, the FK constraint on google_tokens would
     // surface as an opaque DB error. Detect it explicitly with a clear message.
     const user = await c.repos.users.get(payload.sub).catch(() => null);
-    if (!user) {
+    if (!user?.enabled || user.sessionVersion !== payload.version || c.config.GOOGLE_CLIENT_ID !== payload.clientId) {
       log.error({ event: "oauth.callback.persist_failed", reason: "user_not_found" }, "callback user no longer exists");
       await recordFailure(c, payload.sub, "user_not_found", "Verakis user record missing");
-      reply.redirect(`${c.config.WEB_BASE_URL}/settings?google_error=user_not_found`);
+      finish("/settings?google_error=user_not_found");
       return;
     }
 
@@ -163,10 +181,10 @@ export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): v
       await c.repos.googleTokens.upsert(payload.sub, tokens);
       log.info({ event: "oauth.callback.persist_ok", email: tokens.email }, "google token persisted");
     } catch (err) {
-      const message = (err as Error).message;
+      const message = "Could not persist Google tokens";
       log.error({ event: "oauth.callback.persist_failed", err: message }, "google token persist failed");
       await recordFailure(c, payload.sub, "persist_failed", message);
-      reply.redirect(`${c.config.WEB_BASE_URL}/settings?google_error=persist_failed`);
+      finish("/settings?google_error=persist_failed");
       return;
     }
 
@@ -182,7 +200,7 @@ export function registerGoogleOAuthRoutes(app: FastifyInstance, c: Container): v
       outcome: "success",
     });
 
-    reply.redirect(`${c.config.WEB_BASE_URL}${payload.r}?google=connected`);
+    finish(payload.r + "?google=connected",true);
   });
 
   app.post("/api/v1/auth/google/disconnect", async (req) => {

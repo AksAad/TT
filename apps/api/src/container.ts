@@ -57,6 +57,7 @@ import {
   ScheduledCallRepository,
   UserPreferenceRepository,
 } from "./repositories/ep-extras";
+import { loadGoogleClient } from "./services/google-config";
 import { GoogleAccountService } from "./services/google-account";
 import {
   AccountReaderService,
@@ -170,10 +171,11 @@ export async function buildContainer(config: Config): Promise<Container> {
     userPrefs: new UserPreferenceRepository(pool),
   };
 
+  await loadGoogleClient(repos.settings, config, workspaceId);
   const google = new GoogleAccountService(
     {
-      clientId: config.GOOGLE_CLIENT_ID,
-      clientSecret: config.GOOGLE_CLIENT_SECRET,
+      get clientId() { return config.GOOGLE_CLIENT_ID; },
+      get clientSecret() { return config.GOOGLE_CLIENT_SECRET; },
       redirectUri: config.GOOGLE_REDIRECT_URI,
     },
     repos.googleTokens
@@ -254,7 +256,7 @@ export async function buildContainer(config: Config): Promise<Container> {
     console.error(`Plugin "${failure.id}" failed to load: ${failure.error}`);
   }
 
-  const runner = new AgentRunner(repos.agentRuns, audit, services, events);
+  const runner = new AgentRunner(repos.agentRuns, audit, services, events, repos);
   const scheduler = new AgentScheduler(runner, events);
   if (config.SCHEDULER_ENABLED) {
     scheduler.register(agents, {

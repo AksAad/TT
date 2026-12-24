@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { PreferencesProvider } from "./auth/PreferencesContext";
 import { Layout } from "./components/Layout";
 import { LoginPage } from "./pages/LoginPage";
+import { DesktopSetup, WorkspaceSetup } from "./pages/Setup";
 import { DashboardPage } from "./pages/DashboardPage";
 import { AccountsPage } from "./pages/AccountsPage";
 import { AccountDetailPage } from "./pages/AccountDetailPage";
@@ -27,7 +28,8 @@ export function App() {
       <PreferencesProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/login" element={<LoginPage />} />
+            <Route path="/login" element={window.verakisSetupToken
+              ? <DesktopSetup token={window.verakisSetupToken}><LoginPage/></DesktopSetup> : <LoginPage/>} />
             <Route
               element={
                 <RequireAuth>
@@ -37,6 +39,7 @@ export function App() {
             >
               <Route path="/" element={<VerakionPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/setup" element={<WorkspaceSetup />} />
               <Route path="/inbox" element={<InboxPage />} />
               <Route path="/accounts" element={<AccountsPage />} />
               <Route path="/accounts/:id" element={<AccountDetailPage />} />

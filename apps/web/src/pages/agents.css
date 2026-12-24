@@ -27,6 +27,22 @@
   overflow: hidden;
 }
 .agents-page .agent-surface > .agent-heading { padding: 16px 16px 0; }
+.permission-list > div { padding: 16px 20px; }
+.permission-list p { line-height: 1.5; margin: 4px 0; max-width: 78ch; }
+.permission-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: center;
+  gap: 8px 20px;
+  border-top: var(--agent-line);
+  overflow-wrap: anywhere;
+}
+.permission-row strong { display: block; margin-top: 5px; text-transform: capitalize; }
+.permission-row .btn { min-width: 72px; }
+@media (max-width: 760px) {
+  .permission-row { grid-template-columns: 1fr auto; }
+  .permission-row > div { grid-column: 1/-1; }
+}
 .agents-page .agent-filters { padding: 16px; gap: 8px; border-bottom: var(--agent-line); }
 .agents-page .agent-filters input { flex: 1 1 160px; min-width: 120px; }
 .agents-page .agent-filters select { width: auto; max-width: 100%; }

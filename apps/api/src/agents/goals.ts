@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Errors } from "@verakis/core";
 import type { Container } from "../container";
 import { SUBAGENT_REGISTRY } from "./subagents";
+import { agentEnabled } from "./permissions";
 import { TOOL_REGISTRY, readOnlyTools, type ToolExecutionResult, type PlanProposal } from "./verakion-tools";
 
 export const crews = [
@@ -206,6 +207,12 @@ export async function runGoalStep(c:Container) {
       return transaction(c,async db=>{
         await owned(db,g);
         await finish(db,g,"failed","Membership changed. Start a new goal if authorized.");
+        return true;
+      });
+    if (!await agentEnabled(c.repos.settings, s.agent))
+      return transaction(c,async db=>{
+        await owned(db,g);
+        await finish(db,g,"failed","Specialist paused by the workspace administrator. Review activity before restarting.");
         return true;
       });
     const tool=TOOL_REGISTRY.get(s.tool);

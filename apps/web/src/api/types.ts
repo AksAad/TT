@@ -211,6 +211,7 @@ export interface AgentRun {
 }
 
 export interface AgentInfo {
+  enabled: boolean;
   id: string;
   name: string;
   version: string;

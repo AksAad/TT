@@ -35,7 +35,8 @@ export class AgentScheduler {
           // Event agents validate named parameters. Keep the original envelope for existing consumers.
           const fields = event.payload && typeof event.payload === "object" && !Array.isArray(event.payload)
             ? event.payload : {};
-          await this.runner.run(agent, "event", eventType, { ...fields, event: event.payload });
+          await this.runner.run(agent, "event", eventType, { ...fields, event: event.payload })
+            .catch(err => this.log(`Agent ${agent.manifest.id} event run skipped: ${err.message}`));
         });
       }
     }
