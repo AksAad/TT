@@ -36,6 +36,7 @@ interface ZendeskTicket {
 }
 
 interface ZendeskTicketsResponse {
+  next_page?: string | null;
   tickets?: ZendeskTicket[];
 }
 
@@ -56,27 +57,41 @@ export class ZendeskConnector extends BaseConnector {
   }
 
   protected async doSync(config: ConnectorAuthConfig, cursor: string | null, acc: SyncResult): Promise<void> {
+    if (!/^[a-z0-9-]+$/i.test(config.secrets.subdomain)) throw new Error("Invalid Zendesk subdomain");
     const base = `https://${config.secrets.subdomain}.zendesk.com`;
     const auth = Buffer.from(`${config.secrets.email}/token:${config.secrets.apiToken}`).toString("base64");
     const headers = { Authorization: `Basic ${auth}` };
     const observedAt = new Date().toISOString();
 
     let next: string | null = cursor ?? `${base}/api/v2/organizations.json`;
+    const pages = new Set<string>();
+    const guard = (url: string) => {
+      if (new URL(url).origin !== base || !url.startsWith(base+"/api/v2/") || pages.has(url) || pages.size >= 2000)
+        throw new Error("Unexpected Zendesk pagination link");
+      pages.add(url);
+    };
     while (next) {
+      guard(next);
       const page = (await this.fetchJson(next, { headers })) as ZendeskOrganizationsResponse;
 
-      for (const org of page.organizations ?? []) {
+      if (!Array.isArray(page.organizations)) throw new Error("Invalid Zendesk response");
+      for (const org of page.organizations) {
         if (org.id == null) {
           acc.warnings.push("zendesk: skipped organization with no id");
           continue;
         }
         const orgId = String(org.id);
         try {
-          const ticketsRes = (await this.fetchJson(
-            `${base}/api/v2/organizations/${orgId}/tickets.json?include=metric_sets`,
-            { headers },
-          )) as ZendeskTicketsResponse;
-          acc.signals.push(...this.toSignals(orgId, ticketsRes.tickets ?? [], observedAt));
+          const tickets: ZendeskTicket[] = [];
+          let url: string | null = base+"/api/v2/organizations/"+encodeURIComponent(orgId)+"/tickets.json?include=metric_sets";
+          while (url) {
+            guard(url);
+            const result: ZendeskTicketsResponse = await this.fetchJson(url, { headers }) as ZendeskTicketsResponse;
+            if (!Array.isArray(result.tickets)) throw new Error("Invalid Zendesk ticket response");
+            tickets.push(...result.tickets);
+            url = result.next_page ?? null;
+          }
+          acc.signals.push(...this.toSignals(orgId, tickets, observedAt));
         } catch (err) {
           // One broken organization must not block the rest of the page.
           const cause = err instanceof Error ? err.message : String(err);

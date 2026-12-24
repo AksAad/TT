@@ -1,29 +1,5 @@
-/**
- * MixpanelConnector
- *
- * Purpose: import product usage signals from Mixpanel's Insights query API.
- * Read-only adapter: queries only, no writes.
- *
- * Assumed response shape (documented; mapped defensively — anything that does
- * not match is skipped with a warning, never a crash):
- *
- *   POST https://mixpanel.com/api/query/insights
- *   {
- *     "computed_at": "2026-06-01T00:00:00Z",        // optional ISO timestamp
- *     "series": {
- *       "dau_wau_ratio":         { "<accountExternalId>": 0.42, ... },
- *       "feature_adoption_pct":  { "<accountExternalId>": 61,   ... },
- *       "sessions_30d":          { "<accountExternalId>": 118,  ... },
- *       "days_since_last_login": { "<accountExternalId>": 3,    ... }
- *     }
- *   }
- *
- * Signal accountId carries the EXTERNAL account id from Mixpanel; the
- * ingestion layer resolves it to an internal Verakis account via
- * Account.externalIds. metadata.externalAccountId records the same value
- * explicitly for auditability.
- */
-
+/** Read a saved Insights report grouped by external account ID. The series
+ * names must match the product signal catalog. See docs/INTEGRATION_MATRIX.md. */
 import type { ConnectorAuthConfig, PluginManifest, Signal, SyncResult } from "@verakis/core";
 import { BaseConnector } from "./base-connector";
 
@@ -47,27 +23,19 @@ export class MixpanelConnector extends BaseConnector {
   };
 
   protected requiredSecrets(): string[] {
-    return ["projectId", "serviceAccount"];
+    return ["projectId", "bookmarkId", "serviceAccount"];
   }
 
   protected async doSync(config: ConnectorAuthConfig, _cursor: string | null, acc: SyncResult): Promise<void> {
     // serviceAccount is "<username>:<secret>" per Mixpanel service account auth.
     const auth = Buffer.from(config.secrets.serviceAccount).toString("base64");
 
-    const response = (await this.fetchJson(INSIGHTS_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${auth}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        project_id: config.secrets.projectId,
-        metrics: [...PRODUCT_SIGNAL_TYPES],
-      }),
-    })) as MixpanelInsightsResponse;
-
-    const observedAt = typeof response.computed_at === "string" ? response.computed_at : new Date().toISOString();
-    const series = response.series ?? {};
+    const params = new URLSearchParams({project_id: config.secrets.projectId, bookmark_id: config.secrets.bookmarkId});
+    const response = await this.fetchJson(INSIGHTS_URL + "?" + params.toString(), {
+      headers: { Authorization: "Basic " + auth },
+    }) as MixpanelInsightsResponse;
+    if (!response.series || typeof response.series !== "object") throw new Error("Expected Mixpanel series");
+    const series = response.series;
 
     for (const type of PRODUCT_SIGNAL_TYPES) {
       const perAccount = series[type];
@@ -76,14 +44,23 @@ export class MixpanelConnector extends BaseConnector {
         continue;
       }
       for (const [externalAccountId, raw] of Object.entries(perAccount)) {
-        if (typeof raw !== "number" || !Number.isFinite(raw)) {
+        if (/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(externalAccountId)) {
+          throw new Error("Group the Mixpanel report by account ID before syncing");
+        }
+        const point = typeof raw === "object" && raw !== null
+          ? Object.entries(raw).filter(([date]) => /^\d{4}-\d{2}-\d{2}/.test(date) && Number.isFinite(Date.parse(date)))
+              .sort(([a],[b]) => Date.parse(b) - Date.parse(a))[0]
+          : undefined;
+        const value = point ? point[1] : raw;
+        const observedAt = point?.[0] ?? response.computed_at ?? new Date().toISOString();
+        if (typeof value !== "number" || !Number.isFinite(value) || !Number.isFinite(Date.parse(observedAt))) {
           acc.warnings.push(`mixpanel: non-numeric value for "${type}" on account "${externalAccountId}" skipped`);
           continue;
         }
         const signal: Omit<Signal, "id" | "ingestedAt"> = {
           accountId: externalAccountId,
           type,
-          value: raw,
+          value,
           source: this.manifest.id,
           observedAt,
           metadata: { externalAccountId, externalSystem: "mixpanel" },

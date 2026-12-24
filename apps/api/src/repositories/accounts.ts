@@ -70,9 +70,27 @@ export class AccountRepository {
   }
 
   /** Insert or update by name+source external id (used by ingestion). */
+  async byExternalId(system: string, value: string): Promise<string | null> {
+    const r = await this.pool.query(
+      "SELECT id FROM accounts WHERE external_ids ->> $1::text = $2 LIMIT 2", [system,value]
+    );
+    return r.rows.length === 1 ? r.rows[0].id : null;
+  }
+
   async upsert(partial: Partial<Account>): Promise<Account> {
     if (!partial.name) throw new Error("Account upsert requires a name");
     const existing = await this.pool.query("SELECT * FROM accounts WHERE lower(name) = lower($1)", [partial.name]);
+    if (existing.rows.length > 1) throw new Error("Ambiguous account name");
+    for (const [system, value] of Object.entries(partial.externalIds ?? {})) {
+      if (system === "csv") continue;
+      const current = existing.rows[0]?.external_ids?.[system];
+      const conflict = await this.pool.query(
+        "SELECT id FROM accounts WHERE external_ids ->> $1::text = $2 AND lower(name) <> lower($3) LIMIT 1",
+        [system, value, partial.name]
+      );
+      if ((current && current !== value) || conflict.rows.length)
+        throw new Error("Conflicting external account identifier for "+system);
+    }
     if (existing.rows[0]) {
       const cur = existing.rows[0];
       const merged = { ...((cur.external_ids as object) ?? {}), ...(partial.externalIds ?? {}) };

@@ -138,13 +138,13 @@ describe("SalesforceConnector", () => {
 
     expect(calls[0].url).toBe(
       "https://example.my.salesforce.com/services/data/v59.0/query?q=" +
-        encodeURIComponent("SELECT Id, Name, Industry, AnnualRevenue, BillingCountry FROM Account"),
+        encodeURIComponent("SELECT Id, Name, Industry, BillingCountry FROM Account"),
     );
     expect(calls[0].auth).toBe("Bearer token-123");
     expect(calls[1].url).toBe("https://example.my.salesforce.com/services/data/v59.0/query/01g-next");
 
     expect(result.accounts).toEqual([
-      { name: "Acme", externalIds: { salesforce: "001A" }, industry: "Manufacturing", geography: "US", mrr: 10000 },
+      { name: "Acme", externalIds: { salesforce: "001A" }, industry: "Manufacturing", geography: "US" },
       { name: "Globex", externalIds: { salesforce: "001B" }, industry: null, geography: "DE" },
     ]);
     expect(result.cursor).toBeNull();

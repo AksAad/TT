@@ -108,7 +108,13 @@ export abstract class BaseConnector implements ConnectorPlugin {
 
   /** Fetches JSON and fails loudly with status context. Never logs headers or secrets. */
   protected async fetchJson(url: string, init?: RequestInit): Promise<unknown> {
-    const res = await this.fetchImpl(url, init);
+    const read = () => this.fetchImpl(url, { ...init, redirect:"error", signal:AbortSignal.timeout(15000) });
+    let res = await read();
+    if ([502,503,504].includes(res.status) && (!init?.method || init.method === "GET")) {
+      await res.body?.cancel();
+      await new Promise(resolve => setTimeout(resolve, 350));
+      res = await read();
+    }
     if (!res.ok) {
       throw new Error(`HTTP ${res.status} ${res.statusText} from ${redactUrl(url)}`);
     }

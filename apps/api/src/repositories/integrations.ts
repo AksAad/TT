@@ -49,6 +49,9 @@ export class IntegrationRepository {
       `UPDATE integrations SET
          enabled = COALESCE($2, enabled),
          settings = COALESCE($3, settings),
+         sync_cursor = CASE WHEN $3::jsonb IS NULL THEN sync_cursor ELSE NULL END,
+         last_sync_status = CASE WHEN $3::jsonb IS NULL THEN last_sync_status ELSE 'never' END,
+         last_sync_error = CASE WHEN $3::jsonb IS NULL THEN last_sync_error ELSE NULL END,
          updated_at = now()
        WHERE id = $1 RETURNING *`,
       [id, fields.enabled ?? null, fields.settings ? JSON.stringify(fields.settings) : null]
@@ -59,7 +62,7 @@ export class IntegrationRepository {
   async recordSync(id: string, status: "success" | "failed", error: string | null, cursor: string | null): Promise<void> {
     await this.pool.query(
       `UPDATE integrations SET last_sync_at = now(), last_sync_status = $2, last_sync_error = $3,
-         sync_cursor = COALESCE($4, sync_cursor), updated_at = now()
+         sync_cursor = $4, updated_at = now()
        WHERE id = $1`,
       [id, status, error, cursor]
     );

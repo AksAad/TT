@@ -43,12 +43,16 @@ export class HubSpotConnector extends BaseConnector {
     const headers = { Authorization: `Bearer ${config.secrets.accessToken}` };
 
     let after: string | null = cursor;
+    const pages = new Set<string | null>();
     do {
+      if (pages.has(after) || pages.size >= 500) throw new Error("Invalid HubSpot cursor");
+      pages.add(after);
       const params = new URLSearchParams({ limit: "100", properties: PROPERTIES });
       if (after) params.set("after", after);
       const page = (await this.fetchJson(`${BASE_URL}?${params.toString()}`, { headers })) as HubSpotCompaniesResponse;
 
-      for (const company of page.results ?? []) {
+      if (!Array.isArray(page.results)) throw new Error("Invalid HubSpot response");
+      for (const company of page.results) {
         const props = company.properties ?? {};
         const externalId = props.hs_object_id ?? company.id;
         if (!externalId || !props.name) {

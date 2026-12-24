@@ -22,7 +22,7 @@ export { SalesforceConnector } from "./salesforce";
 export { HubSpotConnector } from "./hubspot";
 export { MixpanelConnector } from "./mixpanel";
 export { ZendeskConnector } from "./zendesk";
-export { CsvConnector, parseCsv } from "./csv";
+export { CsvConnector, parseCsv, csvFields } from "./csv";
 
 /** Fresh instances of all five built-in connectors. */
 export function createBuiltinConnectors(): ConnectorPlugin[] {

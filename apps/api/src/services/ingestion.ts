@@ -81,15 +81,11 @@ export class IngestionService {
     s: Omit<Signal, "id" | "ingestedAt">,
     nameToId: Map<string, string>
   ): Promise<string | null> {
-    if (s.accountId && /^[0-9a-f-]{36}$/i.test(s.accountId)) {
-      const existing = await this.accounts.get(s.accountId);
-      if (existing) return existing.id;
+    if (s.source === "mixpanel" || s.source === "zendesk") {
+      return this.accounts.byExternalId(s.source, s.accountId);
     }
     const ref = (s.metadata?.accountRef as string) ?? s.accountId;
     if (!ref) return null;
-    const cached = nameToId.get(ref.toLowerCase());
-    if (cached) return cached;
-    const { items } = await this.accounts.list({ search: ref, pageSize: 1 });
-    return items.find((a) => a.name.toLowerCase() === ref.toLowerCase())?.id ?? items[0]?.id ?? null;
+    return nameToId.get(ref.toLowerCase()) ?? null;
   }
 }

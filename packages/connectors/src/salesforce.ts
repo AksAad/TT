@@ -10,14 +10,13 @@
 import type { Account, ConnectorAuthConfig, PluginManifest, SyncResult } from "@verakis/core";
 import { BaseConnector } from "./base-connector";
 
-const SOQL = "SELECT Id, Name, Industry, AnnualRevenue, BillingCountry FROM Account";
+const SOQL = "SELECT Id, Name, Industry, BillingCountry FROM Account";
 
 interface SalesforceQueryResponse {
   records?: Array<{
     Id?: string;
     Name?: string;
     Industry?: string | null;
-    AnnualRevenue?: number | null;
     BillingCountry?: string | null;
   }>;
   done?: boolean;
@@ -43,9 +42,14 @@ export class SalesforceConnector extends BaseConnector {
     const headers = { Authorization: `Bearer ${config.secrets.accessToken}` };
 
     let next: string | null = cursor ?? `/services/data/v59.0/query?q=${encodeURIComponent(SOQL)}`;
+    if (!/^https:\/\/[a-z0-9.-]+\.my\.salesforce\.com$/i.test(instanceUrl)) throw new Error("Invalid Salesforce origin");
+    const pages = new Set<string>();
     while (next) {
+      if (!next.startsWith("/services/data/") || pages.has(next) || pages.size >= 500) throw new Error("Invalid Salesforce cursor");
+      pages.add(next);
       const page = (await this.fetchJson(`${instanceUrl}${next}`, { headers })) as SalesforceQueryResponse;
-      for (const record of page.records ?? []) {
+      if (!Array.isArray(page.records)) throw new Error("Invalid Salesforce response");
+      for (const record of page.records) {
         if (!record.Id || !record.Name) {
           acc.warnings.push(`salesforce: skipped Account record missing Id or Name`);
           continue;
@@ -56,10 +60,7 @@ export class SalesforceConnector extends BaseConnector {
           industry: record.Industry ?? null,
           geography: record.BillingCountry ?? null,
         };
-        if (typeof record.AnnualRevenue === "number") {
-          // Unit translation only (annual -> monthly); not business logic.
-          account.mrr = Math.round((record.AnnualRevenue / 12) * 100) / 100;
-        }
+        // Company-wide annual revenue does not describe the customer's subscription.
         acc.accounts.push(account);
       }
       next = page.done === false && page.nextRecordsUrl ? page.nextRecordsUrl : null;
