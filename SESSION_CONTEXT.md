@@ -1,16 +1,18 @@
 # Verakis session context
 
-## Desktop installation and credentials · 2026-12-23
+## Current handoff · standalone desktop · 25 December 2026
 
-Run `pnpm.cmd install:win` after the packaged test to install into the current user’s Programs folder and refresh Desktop and Start menu shortcuts. The API and PostgreSQL remain external. Before seeding an isolated demo, supply VERAKIS_TEST_PASSWORD as described in the desktop README. V21 was verified and closed as a false positive. Keep the meeting link validation guard.
+Use the installed Desktop or Start menu shortcut. The per-user build f4a8074a starts and stops its own PostgreSQL and Fastify runtime. There is no developer startup command for end users. The first run creates a blank workspace with an administrator chosen by the user. Older external databases remain separate. The desktop installer and ZIP are unsigned and excluded from Git.
+
+Start with [organization onboarding](specs/onboarding.md), [release instructions](specs/08-release.md), [enterprise QA](docs/ENTERPRISE_QA.md), [agent permissions](docs/AGENT_PERMISSIONS.md) and [connector coverage](docs/INTEGRATION_MATRIX.md). Source development and seeded regression checks still use a separate isolated local API. Do not seed the installed profile. Older handoffs below describe earlier checkpoints.
 
 ## Interface checkpoint · 2026-12-23
 
 Use the current release instructions below. Run migration 019 before launching the matching API. Health weights are in Settings. Agents has four sections. Check the [QA report](QA_REPORT.md) for the current Windows artifact and verified flows. The local preview uses the built web bundle. Rebuild with `pnpm.cmd desktop:build` after web edits.
 
-## Current handoff · Windows evaluation build
+## Historical handoff · Windows evaluation build
 
-Branch `codex/verakis-desktop`. This section supersedes earlier progress snapshots. Begin with AGENTS.md, the capability table in COMPLETE_PRODUCT_SHEET.md and [release instructions](specs/08-release.md). The API, PostgreSQL, connectors and scheduler run outside the packaged renderer. Use the pinned pnpm and run the compiled API against the correct database. Workspaces require migrations through 019. Site-specific credentials stay out of Git.
+Branch `codex/verakis-desktop`. These notes apply to the earlier external service build. Begin with AGENTS.md, the capability table in COMPLETE_PRODUCT_SHEET.md and [release instructions](specs/08-release.md). The API, PostgreSQL, connectors and scheduler run outside the packaged renderer. Use the pinned pnpm and run the compiled API against the correct database. Workspaces require migrations through 019. Site-specific credentials stay out of Git.
 
 - Local development uses the API on 127.0.0.1 port 4000. A separate browser preview is available on port 3100. Start the desktop with `pnpm.cmd desktop` after the build.
 - The latest local ZIP and digest are referenced by release/latest.txt. The binary stays local. Rebuild it from the tracked scripts on a fresh checkout.

@@ -1,8 +1,12 @@
 # Verakis desktop development
 
-After packaging and running the packaged smoke test, run `pnpm.cmd install:win` from the root to verify the ZIP checksum and install under `%LOCALAPPDATA%\Programs\Verakis`. Search Start for Verakis or open the Desktop shortcut. Keep the full folder together. To remove the install, close the app and remove the two shortcuts and installed build directory. This leaves workspace data and the API alone.
+For users, run the offline Setup executable and open Verakis. The database and API launch automatically. See [packaging and recovery](../../specs/08-release.md) and [onboarding](../../specs/onboarding.md). The instructions below apply to developers only.
+
+For a local ZIP install after testing, run `pnpm.cmd install:win` from the root to verify the ZIP checksum and install under `%LOCALAPPDATA%\Programs\Verakis`. Search Start for Verakis or open the Desktop shortcut. Keep the full folder together. To remove the install, close the app and remove the two shortcuts and installed build directory. Workspace data is stored separately.
 
 The goals test reads existing stakeholders by default. Set `VERAKIS_TEST_CREATE_CONTACT=1` only on a disposable fixture to add a synthetic contact and test suppression. The workspace test compares Dashboard and Reports colors and exercises outside-click dismissal.
+
+## Development mode
 
 The desktop app uses the recovered React renderer and Fastify API. Run the following from the repository root in PowerShell with the pinned pnpm version. Use a dedicated empty PostgreSQL database that supports pgcrypto. The Fastify entry runs pending migrations on startup.
 
@@ -37,23 +41,10 @@ pnpm.cmd test:desktop
 node apps/desktop/workflows.test.cjs
 node apps/desktop/workspace.test.cjs
 node apps/desktop/goals.test.cjs
+node apps/desktop/layout.test.cjs
 node apps/desktop/voice.test.cjs
 ```
 
 Use the demo credentials only in a disposable environment. Disable both test flags after verification.
 
 In local mode, try “Create task for Acme Robotics: Check adoption due 2027-03-01”, “Draft outreach for Acme Robotics”, “What do you remember?” or “Brief me on Acme Robotics”.
-
-## Portable Windows x64 build
-
-After the initial build, run these commands from the repository root in PowerShell. Use an isolated seeded API on 127.0.0.1 port 4000 with providers and scheduler disabled for the smoke test.
-
-```powershell
-pnpm.cmd desktop:build
-pnpm.cmd package:win
-$env:VERAKIS_DEMO_TEST = "1"
-pnpm.cmd test:packaged
-Get-Content .\release\latest.txt
-```
-
-The ZIP and its SHA-256 file are in `release/`. The test verifies and extracts the latest local ZIP, launches twice in a disposable profile, simulates a disconnected login and checks that a risk conversation and trace survive restart. It creates one synthetic conversation in the demo database. For manual use, verify the checksum, extract the entire folder and launch `Verakis\Verakis.exe`. The unsigned desktop needs a separately running local API. See the [release and rollback guide](../../specs/08-release.md) for prerequisites, verification and deployment limits.

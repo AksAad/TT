@@ -2,6 +2,10 @@
 
 Read SESSION_CONTEXT.md, COMPLETE_PRODUCT_SHEET.md, FUTURE_UPDATES.md and the relevant phase spec first. Reconcile them with Git and running code. Historical notes describe earlier checkpoints. Keep unrelated files and credentials outside commits.
 
+## Standalone Windows handoff
+
+Read docs/ENTERPRISE_QA.md, docs/INTEGRATION_MATRIX.md, specs/onboarding.md and specs/08-release.md. Packaged Verakis owns a private database and API. Never seed or modify an installed customer profile during QA. The separate development API instructions below apply only to source runs. After test:packaged, run pnpm.cmd setup:win to build a per-user installer. On an installed QA build use apps/desktop/isolation.test.cjs for two throwaway profiles and forced termination recovery. Run apps/desktop/layout.test.cjs against the seeded development server.
+
 ## Local workflow
 
 - Use Node 22+ and pnpm 11.5.3. On Windows call pnpm.cmd. Install with pnpm install --frozen-lockfile and build using pnpm run build.

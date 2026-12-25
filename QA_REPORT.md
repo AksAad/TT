@@ -1,5 +1,9 @@
 # Verakis functional QA
 
+## Standalone enterprise pilot · 25 December 2026
+
+[Enterprise QA report](docs/ENTERPRISE_QA.md) records build f4a8074a, 274 package tests, 192 measured desktop views, isolated journey and Windows package acceptance. See the [compatibility matrix](docs/INTEGRATION_MATRIX.md) for provider-specific limits. Earlier release hashes below are historical.
+
 ## Windows branding and login fixtures · 2026-12-23
 
 253 package tests passed. The isolated journey used a unique password. Workflow, workspace, goals, voice and packaged restart checks passed. Verified executable resources and ICO against the tracked logo and read back both Windows shortcuts. Current unsigned build `Verakis-1.0.0-win32-x64-0418aec0.zip` SHA-256 `837d85855f1f5faf423e3bc271bff690c97a0d436c23fdfccea185e6a3293f06`.

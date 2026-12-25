@@ -4,6 +4,10 @@ Review existing seeded deployments for legacy demo credentials. Updating the see
 
 For multi-process deployments, propagate risk threshold edits across API replicas. The current local runtime applies changes in the process handling the save and reloads on startup. Validate organization provisioning and agent permissions with each deployment’s access model.
 
+## Standalone pilot gates · 25 December 2026
+
+See [enterprise QA](docs/ENTERPRISE_QA.md). Verify cold launch after a physical reboot on a clean machine, signed upgrades, offline backup restoration with DPAPI key access and controlled rollback. Review customer licensing and third-party notices. A shared multi-device deployment needs a separate authenticated service architecture. The standalone application is isolated to one Windows user profile. Validate live integrations in approved sandbox tenants before wider rollout.
+
 ## Remaining release work
 
 1. Validate a designated mailbox, calendar permissions, token revocation, real model configuration and an approved read-only MCP service. Never point isolated test commands at those accounts.

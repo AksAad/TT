@@ -30,3 +30,6 @@ Later verification supersedes baseline observations.
 | V19 | Medium | P1 | Open account calls and signals | Call records omitted subjects and event URLs. Signal history was incomplete. | Migration 019, historical fallback labels and paired signal observations with display tests. |
 | V20 | High | P1 | Change thresholds and check background agents | Agents read deployment defaults at startup. | Load saved values and update running agent configuration. Verify role limits and persistence in release checks. |
 | V21 | High | P1 | GitGuardian Generic Password on caa0e6b | The detector matched `url.port` in the meeting link validation guard at apps/web/src/pages/AccountDetailPage.tsx line 671. | Closed as a false positive. GitGuardian activity confirms Ignored. No credential was exposed by this expression. |
+| V22 | High | P1 | Windows initialization | initdb opened a literal dash and pg_ctl could leave inherited handles open. | Use a named pipe and track controller exit. Packaged first launch and restart passed. |
+| V23 | High | P1 | Connector settings | Returned settings could expose credentials. | Encrypted configuration, public field projection and workspace validation tested. |
+| V24 | Medium | P2 | Compact sidebar | Brand spacing exceeded 960px layout budget. | Reduced compact padding and gap. All 192 layout states passed. |

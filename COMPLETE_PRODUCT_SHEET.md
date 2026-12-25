@@ -1,14 +1,14 @@
 # Verakis product and delivery register
 
-Windows packaging now embeds the Verakis name and logo, ships a companion ICO and supports per-user installation with Desktop and Start menu shortcuts. It requires a separately running API and database.
+Windows packaging now embeds the Verakis name and logo, ships a companion ICO and supports per-user installation with Desktop and Start menu shortcuts. Standalone build f4a8074a bundles Fastify and PostgreSQL 18.7. The offline installer supports one workspace per Windows profile. Setup provisions the organization and administrator, then links membership, CSV mapping, connector configuration, health and risk settings and agent permissions. See [acceptance results](docs/ENTERPRISE_QA.md).
 
 ## Workspace navigation
 
-Dashboard uses the shared neutral palette. Health bands open matching accounts. Account pages show current and previous signal values, meeting details and a compact outcomes preview with a link to the full log. Agents separates Crews, Background agents, Recent runs and Delegations. Settings separates Organization, Health weights, Risk & churn and Connections.
+Dashboard uses the shared neutral palette. Health bands open matching accounts. Account pages show current and previous signal values, meeting details and a compact outcomes preview with a link to the full log. Agents separates Crews, Background agents, Recent runs, Delegations and Permissions. Settings separates Organization, Health weights, Risk & churn and Connections.
 
 ## Release scope
 
-The capability table reflects the local Windows candidate. Historical notes below it record earlier recovery checkpoints. The portable ZIP runs against a separately configured API and PostgreSQL. Authorization, monitoring and live delivery depend on the workspace configuration. The development environment uses local rules and isolated providers. No external provider acceptance is implied.
+The capability table reflects the local Windows candidate. Historical notes below it record earlier recovery checkpoints. The packaged runtime uses a private loopback API and data directory. Development uses a separate database. Authorization, monitoring and live delivery depend on the workspace configuration. The development environment uses local rules and isolated providers. No external provider acceptance is implied.
 
 Memory search uses local sparse TF-IDF embeddings and cosine similarity. The model receives relevant notes and preferences as untrusted context. Approval rules are evaluated separately.
 
@@ -46,7 +46,7 @@ Verakis helps a Customer Success manager find likely churn, identify causes and 
 |7 Settings|PARTIAL|Organization, roles, users, permissions, provider, autonomy, integrations and application preferences.|
 |7 Security|PARTIAL|Authentication, server RBAC, token protection, input validation, safe tools and secrets. Verify authorization at execution time and bounded failure recovery.|
 |7 Tenant isolation|IMPLEMENTED (database per organization)|Separate the database, signing keys and API per organization. Pin workspace identity before production startup. Shared-database tenancy is unsupported.|
-|8 Delivery|UNSIGNED WINDOWS CANDIDATE|End-to-end, load, accessibility and security checks, production packaging, launch guide and final requirement audit.|
+|8 Delivery|UNSIGNED WINDOWS CANDIDATE|Installer, offline services, setup, restart and 192 layout checks passed. External provider acceptance, distributed deployment, signing, clean-host testing and recovery validation remain open.|
 
 ## Roles, architecture and journeys
 
