@@ -11,8 +11,6 @@ import { registerGovernance } from "./http/routes/governance";
  */
 import Fastify from "fastify";
 import cors from "@fastify/cors";
-import swagger from "@fastify/swagger";
-import swaggerUi from "@fastify/swagger-ui";
 import { ZodError } from "zod";
 import { VerakisError } from "@verakis/core";
 import { loadConfig } from "./config";
@@ -45,9 +43,9 @@ import { registerVerakionRoutes } from "./http/routes/verakion";
 import { registerVerakionStreamRoutes } from "./http/routes/verakion-stream";
 import { registerLlmHealthRoutes } from "./http/routes/llm-health";
 
-async function main(): Promise<void> {
+export async function main(desktopReady?: (stop:()=>Promise<void>)=>void): Promise<void> {
   const config = loadConfig();
-  {
+  if (!desktopReady) {
     const migrationPool = new Pool({ connectionString: config.DATABASE_URL });
     try {
       // Provision new workspaces with the migration CLI. Never mutate a different
@@ -74,8 +72,11 @@ async function main(): Promise<void> {
     bodyLimit: 25 * 1024 * 1024, // CSV uploads
   });
 
-  await app.register(cors, { origin: [new URL(config.WEB_BASE_URL).origin, "verakis://workspace",
+  await app.register(cors, { methods:["GET","HEAD","POST","PUT","PATCH","DELETE"], origin: desktopReady ? ["verakis://workspace"] : [new URL(config.WEB_BASE_URL).origin, "verakis://workspace",
     ...(config.NODE_ENV === "production" ? [] : ["http://127.0.0.1:3100", "http://localhost:3100"])] });
+  if (!desktopReady) {
+  const swagger = (await import("@fastify/swagger")).default;
+  const swaggerUi = (await import("@fastify/swagger-ui")).default;
   await app.register(swagger, {
     openapi: {
       info: { title: "Verakis API", version: "1.0.0", description: "Customer Success Intelligence Platform" },
@@ -90,6 +91,14 @@ async function main(): Promise<void> {
     },
   });
   await app.register(swaggerUi, { routePrefix: "/docs" });
+  } else {
+    app.addHook("onRequest", async (req,reply)=>{
+      if (req.headers.host !== "127.0.0.1:"+config.API_PORT ||
+          (req.headers.origin && req.headers.origin !== "verakis://workspace")) {
+        return reply.code(403).send({error:"Unexpected desktop origin"});
+      }
+    });
+  }
 
   // Structured error handler: never leak stack traces, always include recovery.
   app.setErrorHandler((err, req, reply) => {
@@ -183,11 +192,12 @@ async function main(): Promise<void> {
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
   await app.listen({ port: config.API_PORT, host: config.API_HOST });
+  desktopReady?.(()=>shutdown("desktop"));
   app.log.info(`Verakis API listening on ${config.API_HOST}:${config.API_PORT}`);
   app.log.info(`API docs: http://localhost:${config.API_PORT}/docs`);
 }
 
-main().catch((err) => {
+if (require.main === module) main().catch((err) => {
   console.error("Fatal:", err);
   process.exit(1);
 });

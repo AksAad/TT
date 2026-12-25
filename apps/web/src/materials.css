@@ -168,6 +168,7 @@
 .table-wrap, .chat-md table { background: white; }
 @media (max-width: 1150px) {
   .app-shell:not(.sidebar-collapsed) { grid-template-columns: 172px minmax(0, 1fr); }
+  .app-shell:not(.sidebar-collapsed) .sidebar .brand { padding-inline: 12px; gap: 6px; }
   .verakion-page-with-sidebar:not(.conv-collapsed) { grid-template-columns: 225px minmax(0, 1fr); }
   .verakion-main-col { padding: 14px 14px 0; }
   .verakion-input-wrap { padding-inline: 2px; }

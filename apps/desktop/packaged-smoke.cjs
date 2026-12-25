@@ -1,5 +1,3 @@
-if (!process.env.VERAKIS_TEST_EMAIL || !process.env.VERAKIS_TEST_PASSWORD) throw Error("Set VERAKIS_TEST_EMAIL and VERAKIS_TEST_PASSWORD for a disposable workspace.");
-// Run only against a seeded demo API with all providers and scheduler disabled.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -10,8 +8,6 @@ const { _electron } = require("playwright-core");
 
 async function test() {
   assert.equal(process.env.VERAKIS_DEMO_TEST, "1", "Use VERAKIS_DEMO_TEST=1 only with an isolated demo API.");
-  const health = await fetch("http://127.0.0.1:4000/health", { signal: AbortSignal.timeout(5000) });
-  assert.equal((await health.json()).status, "ok");
   const release = path.resolve(__dirname, "../../release");
   const name = fs.readFileSync(path.join(release, "latest.txt"), "utf8").trim();
   assert.match(name, /^Verakis-\d+\.\d+\.\d+-win32-x64-[a-f0-9]{8}\.zip$/);
@@ -22,7 +18,7 @@ async function test() {
     { windowsHide: true, encoding: "utf8" });
   const files = tar("-tf", zip).trim().split(/\r?\n/);
   for (const file of files) {
-    assert.match(file, /^Verakis\/[\w./-]*$/);
+    assert.match(file, /^Verakis\/[\w.+/-]*$/);
     assert.doesNotMatch(file, /(?:^|\/)\.|\/node_modules\/|\.map$|\.asar$|\.test\./i);
   }
   assert.ok(files.includes("Verakis/resources/app/desktop/build/Voice.exe"));
@@ -44,36 +40,69 @@ async function test() {
     const logo = fs.readFileSync(path.join(__dirname, "verakis.png"));
     assert.ok(Buffer.from(embedded.bin).equals(logo) && Buffer.from(standalone.data.bin).equals(logo));
     console.log("Windows product metadata, executable icon and shortcut icon verified.");
-    const profile = path.join(work, "profile");
+    const profile = path.join(work, "test profile");
+    const password=randomUUID(), email="owner@example.test";
+    console.log("Testing isolated package",work);
     const prompt = "Which accounts are at risk? " + randomUUID().slice(0, 8);
     for (const restart of [false, true]) {
       const desktop = await _electron.launch({
         executablePath: path.join(dir, "Verakis.exe"),
-        args: ["--user-data-dir=" + profile], cwd: dir, timeout: 20000,
+        args: ["--user-data-dir=" + profile], cwd: dir, timeout: 90000,
       });
       try {
-        const page = await desktop.firstWindow({ timeout: 12000 });
-        page.setDefaultTimeout(12000);
+        const page = await desktop.firstWindow({ timeout: 90000 });
+        page.setDefaultTimeout(18000);
         const errors = [];
         page.on("pageerror", e => errors.push(e.message));
         page.on("response", r => {
           if (r.status() >= 400) errors.push(r.status() + " " + new URL(r.url()).pathname);
         });
+        await page.waitForURL("verakis://workspace/login",{timeout:145000});
         const info = await desktop.evaluate(({ app }) => [app.isPackaged, app.getAppPath(), app.getPath("userData")]);
         assert.deepEqual(info, [true, path.join(dir, "resources/app"), profile]);
-        await page.fill("#login-email", process.env.VERAKIS_TEST_EMAIL);
-        assert.equal(page.url(), "verakis://workspace/login");
-        assert.equal(await page.evaluate(() => typeof window.require), "undefined");
-        assert.equal(await page.evaluate(() => typeof window.desktopVoice?.start), "function");
-        await page.fill("#login-password", process.env.VERAKIS_TEST_PASSWORD);
-        if (!restart) {
-          // Simulate one disconnected request without interrupting anyone else's API session.
-          await page.route("http://127.0.0.1:4000/api/v1/auth/login", route => route.abort("internetdisconnected"), { times: 1 });
+
+        assert.equal(await page.evaluate(()=>typeof window.require),"undefined");
+        assert.equal(await page.evaluate(()=>typeof window.desktopVoice?.start),"function");
+        const base=await page.evaluate(()=>window.verakisApiBase);
+        assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/);
+        assert.equal((await (await fetch(base+"/health")).json()).status,"ok");
+        if(!restart){
+          await page.fill("#setup-organization","Orchid QA");
+          await page.fill("#setup-name","QA Owner");
+          await page.fill("#setup-email",email);
+          await page.fill("#setup-password",password);
+          await page.fill("#setup-confirm",password);
+          await page.getByRole("button",{name:"Create workspace"}).click();
+          await page.waitForURL("verakis://workspace/setup");
+          await page.locator('.setup-guide a[href*="imports"]').click();
+          await page.locator("#csv-file").setInputFiles({name:"onboard.csv",mimeType:"text/csv",
+            buffer:Buffer.from("name,Revenue,Score\nOrchid Retail,1200,35\nOrchid West,1800,55")});
+          await page.getByLabel("Map column 2 Revenue").selectOption("mrr");
+          await page.getByLabel("Map column 3 Score").selectOption("nps");
+          await page.getByRole("button",{name:"Validate mapping"}).click();
+          await page.getByRole("button",{name:"Import customers"}).click();
+          await page.getByText(/2 account rows saved/).waitFor();
+          await page.getByRole("link",{name:"View accounts"}).click();
+          await page.getByText("Orchid Retail",{exact:true}).first().waitFor();
+          await page.getByRole("link",{name:"Agents",exact:true}).first().click();
+          await page.getByRole("button",{name:"Permissions",exact:true}).click();
+          await page.locator(".permission-row").first().waitFor();
+          assert.equal(await page.locator(".permission-row").count(),15);
+          const toggle=page.locator(".permission-row button").first();
+          await toggle.click();
+          await page.locator(".permission-row").first().getByText("Paused",{exact:true}).waitFor();
+          await toggle.click();
+          await page.locator(".permission-row").first().getByText("Enabled",{exact:true}).waitFor();
+          console.log("New organization, mapped CSV import and agent pause/resume passed.");
+          await page.getByRole("link",{name:"Verakion",exact:true}).first().click();
+        }else{
+          await page.fill("#login-email",email);
+          await page.fill("#login-password",password);
+          await page.route(base+"/api/v1/auth/login",route=>route.abort("internetdisconnected"), { times:1 });
           await page.click("button[type=submit]");
-          assert.ok((await page.getByRole("alert").innerText()).trim());
-          assert.equal(page.url(), "verakis://workspace/login");
+          await page.getByRole("alert").first().waitFor();
+          await page.click("button[type=submit]");
         }
-        await page.click("button[type=submit]");
         await page.waitForSelector(".local-mode");
         if (restart) {
           await page.fill(".history-search", prompt);
@@ -91,6 +120,8 @@ async function test() {
           const approvals = page.getByRole("button", { name: "Approvals", exact: true });
           await approvals.click();
           await page.locator('.tabs button[aria-pressed="true"]').filter({ hasText: "Approvals" }).waitFor();
+          await page.getByRole("link",{name:"Accounts",exact:true}).first().click();
+          await page.getByText("Orchid Retail",{exact:true}).first().waitFor();
           await page.getByRole("button", { name: "Log out" }).click();
           await page.waitForSelector("#login-email");
         }
@@ -99,6 +130,7 @@ async function test() {
           "ZIP, packaged runtime, voice bridge, offline alert, sign-in, local risk and trace passed.");
       } finally {
         await desktop.close();
+        assert.ok(!fs.existsSync(path.join(profile,"instance/database/postmaster.pid")), "PostgreSQL must stop on exit");
       }
     }
     console.log(name, digest);

@@ -1,4 +1,5 @@
-const { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell } = require("electron");
+const { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell, ipcMain } = require("electron");
+let api={base:"http://127.0.0.1:4000"};
 const { readFile, readdir } = require("node:fs/promises");
 const path = require("node:path");
 
@@ -24,7 +25,7 @@ async function registerWorkspace() {
   const html = await readFile(path.join(root, "index.html"));
   const csp = [
     "default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
-    "connect-src http://127.0.0.1:4000", "frame-src 'none'", "frame-ancestors 'none'",
+    "connect-src "+api.base, "frame-src 'none'", "frame-ancestors 'none'",
     "object-src 'none'", "base-uri 'none'", "form-action 'none'",
   ].join("; ");
   protocol.handle("verakis", async request => {
@@ -44,7 +45,7 @@ async function registerWorkspace() {
 
 let window;
 const bindVoice = require('./voice.cjs')(()=>window);
-function openWorkspace() {
+function openWorkspace(starting=false) {
   window = new BrowserWindow({
     width: 1380, height: 900, minWidth: 960, minHeight: 640, show: false,
     icon: path.join(__dirname, "verakis.png"),
@@ -69,11 +70,12 @@ function openWorkspace() {
   });
   window.once("ready-to-show", () => window.show());
   window.on("closed", () => { window = null; });
-  return window.loadURL(origin + "/");
+  return starting ? window.loadFile(path.join(__dirname,"startup.html")) : window.loadURL(origin + "/");
 }
 
 function startupError(error) {
-  dialog.showErrorBox("Verakis could not start", "Rebuild the workspace with pnpm desktop:build.\n" + error.message);
+  console.error("Startup failed",error.message);
+  dialog.showErrorBox("Verakis could not start", error.message+"\nClose Verakis and retry. Keep the workspace folder intact.");
   app.quit();
 }
 
@@ -87,12 +89,34 @@ if (!app.requestSingleInstanceLock()) {
     window?.focus();
   });
   app.whenReady().then(async () => {
+    if(app.isPackaged){
+      await openWorkspace(true);
+      if(!window) return;
+      const instance=require("./standalone.cjs")();
+      let stopping=false,stopped=false;
+      const pending=instance.start();
+      app.on("before-quit",event=>{
+        if(stopped) return;
+        event.preventDefault();
+        if(stopping) return;
+        stopping=true;
+        pending.catch(()=>{}).then(instance.stop).catch(err=>console.error(err.message))
+          .finally(()=>{stopped=true;app.quit()});
+      });
+      api=await pending;
+      if(stopping) return;
+    }
+    ipcMain.on("workspace:runtime",event=>{
+      event.returnValue=event.sender===window?.webContents && event.senderFrame===event.sender.mainFrame
+        && event.senderFrame.url.startsWith(origin+"/") ? api : null;
+    });
     nativeTheme.themeSource = "light";
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     session.defaultSession.on("will-download", event => event.preventDefault());
     await registerWorkspace();
-    await openWorkspace();
+    if(window) await window.loadURL(origin + "/");
+    else await openWorkspace();
     app.on("activate", () => { if (!window) void openWorkspace().catch(startupError); });
   }).catch(startupError);
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

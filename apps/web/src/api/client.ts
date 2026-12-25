@@ -52,8 +52,9 @@ import type {
   ConnectorHealthReport,
 } from "./types";
 
+declare global { interface Window { readonly verakisApiBase: string } }
 export const API_BASE: string =
-  location.protocol === "verakis:" ? "http://127.0.0.1:4000" :
+  location.protocol === "verakis:" ? window.verakisApiBase :
   (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:4000";
 
 const TOKEN_KEY = "verakis.token";

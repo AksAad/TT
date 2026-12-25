@@ -19,11 +19,14 @@
     "dev:desktop": "pnpm desktop:build && pnpm desktop",
     "test:desktop": "node apps/desktop/smoke.cjs",
     "package:win": "node apps/desktop/package.cjs",
+    "setup:win": "node apps/desktop/build-setup.cjs",
     "install:win": "powershell.exe -NoProfile -File apps/desktop/install.ps1",
     "test:packaged": "node apps/desktop/packaged-smoke.cjs"
   },
   "devDependencies": {
+    "@embedded-postgres/windows-x64": "18.7.0-beta.19",
     "electron": "45.8.2",
+    "esbuild": "0.25.12",
     "playwright-core": "1.66.1",
     "resedit": "3.1.1",
     "typescript": "^5.5.4"

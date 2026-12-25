@@ -82,9 +82,36 @@ function assemble(dir) {
     assert.match(name, /^[\w-]+\.pak$/);
     copy(path.join(runtime, "locales", name), path.join(dir, "locales", name));
   }
-  for (const name of ["main.cjs", "voice.cjs", "preload.cjs", "verakis.png", "build/Voice.exe"]) {
+  for (const name of ["main.cjs", "voice.cjs", "preload.cjs", "standalone.cjs", "startup.html", "verakis.png", "build/Voice.exe", "build/Vault.exe"]) {
     copy(path.join(__dirname, name), path.join(app, "desktop", name));
   }
+  const postgres = path.join(root,"node_modules/@embedded-postgres/windows-x64");
+  fs.cpSync(path.join(postgres,"native"),path.join(dir,"resources/postgres"),{recursive:true});
+  copy(path.join(postgres,"LICENSE.md"),path.join(dir,"LICENSE.embedded-postgres.md"));
+  copy(path.join(__dirname,"LICENSE.postgresql.txt"),path.join(dir,"LICENSE.postgresql.txt"));
+  const service = path.join(app,"service");
+  const build=require("esbuild").buildSync({
+    entryPoints:[path.join(root,"apps/api/desktop-service.cjs")],bundle:true,
+    platform:"node",target:"node22",format:"cjs",outfile:path.join(service,"api.cjs"),
+    external:["pg-native","@fastify/swagger","@fastify/swagger-ui"],legalComments:"eof",metafile:true,
+  });
+  const notices=new Set();
+  // Load the bundle as a library, keeping the standalone API and migration
+  // CLI entrypoints inactive in Electron's utility process.
+  fs.writeFileSync(path.join(service,"worker.cjs"),'require("./api.cjs");\n');
+  for(const file of Object.keys(build.metafile.inputs)){
+    if(!file.includes("node_modules/")) continue;
+    let folder=path.resolve(path.dirname(file));
+    while(folder.startsWith(root+path.sep) && !fs.existsSync(path.join(folder,"package.json"))) folder=path.dirname(folder);
+    if(!folder.startsWith(root+path.sep)) continue;
+    const pkg=JSON.parse(fs.readFileSync(path.join(folder,"package.json"),"utf8"));
+    const license=fs.readdirSync(folder).find(name=>/^licen[cs]e(\.(txt|md))?$/i.test(name));
+    notices.add(pkg.name+" "+pkg.version+" "+pkg.license+"\n"+(license?fs.readFileSync(path.join(folder,license),"utf8"):""));
+  }
+  fs.writeFileSync(path.join(dir,"LICENSE.service.txt"),[...notices].join("\n\n"));
+  const migrations=path.join(root,"apps/api/src/db/migrations");
+  for(const file of fs.readdirSync(migrations).filter(f=>f.endsWith(".sql")))
+    copy(path.join(migrations,file),path.join(service,"migrations",file));
   fs.writeFileSync(path.join(app, "package.json"), JSON.stringify({
     name: "verakis", productName: "Verakis", version, main: "desktop/main.cjs",
   }, null, 2));

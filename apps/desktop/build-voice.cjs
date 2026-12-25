@@ -10,6 +10,8 @@ if (process.platform === "win32") {
     console.warn("Windows Speech or .NET Framework is unavailable. Native voice disabled.");
   } else {
     fs.mkdirSync(path.join(__dirname,"build"),{recursive:true});
+    execFileSync(csc,["/nologo","/out:build/Vault.exe","/reference:System.Security.dll","Vault.cs"],
+      {cwd:__dirname,windowsHide:true,stdio:"inherit"});
     execFileSync(csc,["/nologo","/out:build/Voice.exe","/reference:"+path.join(gac, version, "System.Speech.dll"),"Voice.cs"],
       {cwd:__dirname,windowsHide:true,stdio:"inherit"});
   }
