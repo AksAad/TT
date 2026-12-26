@@ -1,6 +1,6 @@
 {
   "name": "verakis",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Verakis — AI-powered Customer Success Intelligence Platform",
   "engines": {
@@ -20,6 +20,8 @@
     "test:desktop": "node apps/desktop/smoke.cjs",
     "package:win": "node apps/desktop/package.cjs",
     "setup:win": "node apps/desktop/build-setup.cjs",
+    "test:updates": "node --test apps/desktop/updates.test.cjs",
+    "publish:manifest": "node apps/desktop/update-publish.cjs",
     "install:win": "powershell.exe -NoProfile -File apps/desktop/install.ps1",
     "test:packaged": "node apps/desktop/packaged-smoke.cjs"
   },
