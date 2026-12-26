@@ -1,4 +1,5 @@
 import { Membership } from "../components/Membership";
+import { DeviceSettings } from "../components/DesktopManagement";
 import { HealthWeightsSettings } from "../components/Intelligence";
 import { Link, useSearchParams } from "react-router-dom";
 import "./settings.css";
@@ -14,7 +15,8 @@ import { formatDateTime } from "../lib/format";
 export function SettingsPage() {
   const [params,setParams]=useSearchParams();
   const admin=useAuth().user?.role==="admin";
-  const sections=[["organization","Organization"],["health","Health weights"],["risk","Risk & churn"],["connections","Connections"]]
+  const sections=[["organization","Organization"],["health","Health weights"],["risk","Risk & churn"],["connections","Connections"],
+    ...(window.desktopWorkspace?[["device","Desktop"]]:[])]
     .filter(([key])=>admin || key!=="health");
   const section=params.has("google")||params.has("google_error")?"connections":
     sections.find(([id])=>id===params.get("section"))?.[0] ?? "organization";
@@ -55,6 +57,7 @@ export function SettingsPage() {
           onClick={()=>setParams({section:id})}>{name}</button>)}
       </nav>
       {section==="organization" && <Membership/>}
+      {section==="device" && <DeviceSettings admin={admin}/>}
       {section==="health" && <HealthWeightsSettings/>}
 
       {error != null && (
@@ -66,7 +69,7 @@ export function SettingsPage() {
           </p>
           <ol style={{ margin: "0 0 10px 18px", color: "var(--text-dim)", fontSize: 13 }}>
             <li>Click <em>Retry</em> below.</li>
-            <li>If retry fails, check that the API is reachable: <code>http://localhost:4000/health</code>.</li>
+            <li>{window.desktopWorkspace?.workspaceId?"Check your organization network or VPN.":"Close and reopen Verakis to restart local services."}</li>
             <li>If both fail, sign out and back in to refresh your token.</li>
           </ol>
           <button type="button" className="btn sm" onClick={refetch}>Retry</button>

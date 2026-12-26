@@ -2,6 +2,7 @@ const { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell, ipcMa
 let api={base:"http://127.0.0.1:4000"};
 const { readFile, readdir } = require("node:fs/promises");
 const path = require("node:path");
+const management=require("./management.cjs");
 
 const root = path.join(__dirname, "../web/dist");
 const origin = "verakis://workspace";
@@ -23,7 +24,7 @@ async function registerWorkspace() {
     if (typeof type === "string") assets.set("/assets/" + name, { name, type });
   }
   const html = await readFile(path.join(root, "index.html"));
-  const csp = [
+  const csp = () => [
     "default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
     "connect-src "+api.base, "frame-src 'none'", "frame-ancestors 'none'",
     "object-src 'none'", "base-uri 'none'", "form-action 'none'",
@@ -36,7 +37,7 @@ async function registerWorkspace() {
     return new Response(asset ? await readFile(path.join(root, "assets", asset.name)) : html, {
       headers: {
         "Content-Type": asset?.type ?? "text/html; charset=utf-8",
-        "Content-Security-Policy": csp,
+        "Content-Security-Policy": csp(),
         "X-Content-Type-Options": "nosniff",
       },
     });
@@ -92,23 +93,29 @@ if (!app.requestSingleInstanceLock()) {
     if(app.isPackaged){
       await openWorkspace(true);
       if(!window) return;
-      const instance=require("./standalone.cjs")();
-      let stopping=false,stopped=false;
-      const pending=instance.start();
+      const remote=require("./workspace-target.cjs").loadTarget(app.getPath("userData"));
+      const instance=remote ? null : require("./standalone.cjs")();
+      const updates=require("./updates.cjs").createUpdater(app);
+      let stopping=false,stopped=false,switching=false;
+      const pending=remote ? Promise.resolve(remote) : instance.start();
       app.on("before-quit",event=>{
         if(stopped) return;
         event.preventDefault();
         if(stopping) return;
         stopping=true;
-        pending.catch(()=>{}).then(instance.stop).catch(err=>console.error(err.message))
+        pending.catch(()=>{}).then(()=>instance?.stop())
+          .then(()=>switching ? app.relaunch() : updates.applyOnQuit())
+          .catch(err=>console.error(err.message))
           .finally(()=>{stopped=true;app.quit()});
       });
       api=await pending;
       if(stopping) return;
+      management.register({getWindow:()=>window,getApi:()=>api,instance,updates,
+        relaunch:()=>{switching=true;app.quit()},replaceApi:next=>{api=next}});
+      updates.start();
     }
     ipcMain.on("workspace:runtime",event=>{
-      event.returnValue=event.sender===window?.webContents && event.senderFrame===event.sender.mainFrame
-        && event.senderFrame.url.startsWith(origin+"/") ? api : null;
+      event.returnValue=management.trusted(event,window) ? {...api,managed:app.isPackaged} : null;
     });
     nativeTheme.themeSource = "light";
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));

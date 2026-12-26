@@ -2,7 +2,7 @@
 // Kept separate from the main client.ts so it can ship its own response types
 // without bloating the central client module.
 
-import { API_BASE, getToken } from "./client";
+import { API_BASE, getToken, workspaceHeaders } from "./client";
 
 export type ChatRole = "user" | "assistant" | "system" | "tool";
 
@@ -92,8 +92,10 @@ export interface VerakionMemory {
 
 async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
+    redirect:"error", credentials:"omit",
     method: init.method ?? "GET",
     headers: {
+      ...workspaceHeaders(),
       ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       Authorization: `Bearer ${getToken() ?? ""}`,
     },
@@ -204,8 +206,9 @@ export function openVerakionStream(
   const abort = new AbortController();
   async function read() {
     const response = await fetch(`${API_BASE}/api/v1/verakion/stream`, {
+      redirect:"error", credentials:"omit",
       method: "POST", signal: abort.signal,
-      headers: { Authorization: `Bearer ${getToken() ?? ""}`, "Content-Type": "application/json" },
+      headers: { ...workspaceHeaders(), Authorization: `Bearer ${getToken() ?? ""}`, "Content-Type": "application/json" },
       body: JSON.stringify({ content, threadId: threadId ?? "new" }),
     });
     if (!response.ok || !response.body) {

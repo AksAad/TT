@@ -1,4 +1,5 @@
 import { VerakisMark } from "../components/VerakisMark";
+import { SharedSignIn, WorkspaceOptions } from "../components/DesktopManagement";
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -29,12 +30,13 @@ export function LoginPage() {
   }
 
   return (
-    <div className="login-wrap">
+    <div className="login-wrap setup-wrap">
       <div className="login-card material-dialog">
         <div className="brand" style={{ border: "none", padding: "0 0 16px" }}>
           <VerakisMark /> Verakis
         </div>
         <h1 className="login-title">Sign in to Verakion</h1>
+        <SharedSignIn>
         {error != null && <ErrorPanel error={error} />}
         <form onSubmit={onSubmit}>
           <div className="field">
@@ -65,6 +67,8 @@ export function LoginPage() {
             {pending ? "Signing in…" : "Sign in"}
           </button>
         </form>
+        </SharedSignIn>
+        <WorkspaceOptions/>
       </div>
     </div>
   );

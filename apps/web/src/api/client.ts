@@ -59,6 +59,10 @@ export const API_BASE: string =
 
 const TOKEN_KEY = "verakis.token";
 const USER_KEY = "verakis.user";
+export function workspaceHeaders(): Record<string,string> {
+  const id=window.desktopWorkspace?.workspaceId;
+  return id ? {"X-Verakis-Workspace":id} : {};
+}
 // Retire the recovered persistent browser credentials on first launch.
 localStorage.removeItem(TOKEN_KEY);
 localStorage.removeItem(USER_KEY);
@@ -119,7 +123,7 @@ export async function request<T>(
   options: { method?: string; body?: unknown; auth?: boolean } = {},
 ): Promise<T> {
   const { method = "GET", body, auth = true } = options;
-  const headers: Record<string, string> = {};
+  const headers=workspaceHeaders();
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth) {
     const token = getToken();
@@ -129,6 +133,7 @@ export async function request<T>(
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
+      redirect:"error", credentials:"omit",
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,

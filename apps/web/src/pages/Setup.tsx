@@ -6,6 +6,7 @@ import { ErrorPanel } from "../components/ErrorPanel";
 import { VerakisMark } from "../components/VerakisMark";
 import { useQuery } from "../hooks/useQuery";
 import "./setup.css";
+import { WorkspaceOptions } from "../components/DesktopManagement";
 
 declare global {
   interface Window { readonly verakisSetupToken?: string }
@@ -70,6 +71,7 @@ export function DesktopSetup({token, children}:{token:string; children:JSX.Eleme
                 <button className="btn primary" type="submit" disabled={busy}>{busy ? "Creating…" : "Create workspace"}</button>
               </div>
             </form>}
+          {!created && <WorkspaceOptions fresh/>}
         </>}
     </main>
   </div>;

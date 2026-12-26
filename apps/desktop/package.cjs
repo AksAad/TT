@@ -82,9 +82,11 @@ function assemble(dir) {
     assert.match(name, /^[\w-]+\.pak$/);
     copy(path.join(runtime, "locales", name), path.join(dir, "locales", name));
   }
-  for (const name of ["main.cjs", "voice.cjs", "preload.cjs", "standalone.cjs", "startup.html", "verakis.png", "build/Voice.exe", "build/Vault.exe"]) {
+  for (const name of ["main.cjs", "voice.cjs", "preload.cjs", "standalone.cjs", "startup.html", "verakis.png",
+    "management.cjs","workspace-target.cjs","updates.cjs","backup.cjs","build/Voice.exe", "build/Vault.exe"]) {
     copy(path.join(__dirname, name), path.join(app, "desktop", name));
   }
+  require("./updates.cjs").packagePolicy(path.join(app,"desktop"));
   const postgres = path.join(root,"node_modules/@embedded-postgres/windows-x64");
   fs.cpSync(path.join(postgres,"native"),path.join(dir,"resources/postgres"),{recursive:true});
   copy(path.join(postgres,"LICENSE.md"),path.join(dir,"LICENSE.embedded-postgres.md"));

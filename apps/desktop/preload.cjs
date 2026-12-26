@@ -3,6 +3,12 @@ if(location.protocol==="verakis:" && location.host==="workspace"){
   const runtime=ipcRenderer.sendSync("workspace:runtime");
   if(runtime){
     contextBridge.exposeInMainWorld("verakisApiBase",runtime.base);
+    if(runtime.managed){
+      contextBridge.exposeInMainWorld("desktopWorkspace",{
+        workspaceId: runtime.workspaceId || null,
+        manage:(action,options)=>ipcRenderer.invoke("workspace:manage",action,options)
+      });
+    }
     if(runtime.setupToken) contextBridge.exposeInMainWorld("verakisSetupToken",runtime.setupToken);
   }
 }

@@ -31,7 +31,8 @@ module.exports = function standalone() {
     if (process.env[key]) env[key] = process.env[key];
   env.PATH = path.join(process.resourcesPath,"postgres/bin")+";"+path.join(process.env.SystemRoot,"System32");
   env.DOTENV_CONFIG_PATH = "NUL";
-  let worker, started=false, stopping=false;
+  const setupToken=random();
+  let worker, started=false, stopping=false, activePort;
   const pg = (name,args,input) => new Promise((resolve,reject)=>{
     const child = execFile(path.join(process.resourcesPath,"postgres/bin",name+".exe"), args, {
       cwd:root,env,windowsHide:true,timeout:90000,
@@ -62,13 +63,21 @@ module.exports = function standalone() {
     fs.writeFileSync(vault+".new",protect("protect",JSON.stringify(keys)));
     fs.renameSync(vault+".new",vault);
   };
+  const readKeys=()=>JSON.parse(protect("open",fs.readFileSync(vault)).toString());
+  async function closeOrphan(){
+    if(fs.existsSync(path.join(data,"postmaster.pid"))){
+      const alive=await control("status").then(()=>true,()=>false);
+      if(alive) await control("stop","-m","fast");
+    }
+  }
   async function start() {
+    stopping=false;
     fs.mkdirSync(root,{recursive:true});
     if(!fs.existsSync(vault)){
       if(fs.existsSync(data)) throw Error("Missing workspace keys. Restore the matching backup.");
       save({owner:random(),runtime:random(),jwt:random(),encryption:random()});
     }
-    const keys=JSON.parse(protect("open",fs.readFileSync(vault)).toString());
+    const keys=readKeys();
     if(!fs.existsSync(path.join(data,"PG_VERSION"))){
       if(keys.workspace || fs.existsSync(data)) throw Error("Database incomplete. Restore the matching backup.");
       const staging=path.join(root,"new-"+random().slice(0,8));
@@ -84,15 +93,12 @@ module.exports = function standalone() {
     if(fs.readFileSync(path.join(data,"PG_VERSION"),"utf8").trim()!=="18") throw Error("Database upgrade required.");
     // Recover a surviving server after an interrupted desktop session. Only
     // operate on this profile's cluster via its own data directory.
-    if(fs.existsSync(path.join(data,"postmaster.pid"))){
-      const alive=await control("status").then(()=>true,()=>false);
-      if(alive) await control("stop","-m","fast");
-    }
-    const dbPort=await available();
+    await closeOrphan();
+    let dbPort=await available();
+    while(dbPort===activePort) dbPort=await available();
     await control("start","-l",path.join(root,"postgres.log"),"-o","-h "+local+" -p "+dbPort);
     started=true;
-    const apiPort=await available(keys.apiPort);
-    const setupToken=random();
+    const apiPort=activePort || await available(keys.apiPort);
     worker=utilityProcess.fork(service,[],{env,cwd:root,stdio:"pipe",serviceName:"Verakis workspace"});
     worker.stdout.resume();
     worker.stderr.on("data",chunk=>{
@@ -112,7 +118,9 @@ module.exports = function standalone() {
       });
       worker.postMessage({keys,dbPort,apiPort,setupToken});
     });
-    worker.on("exit",()=>{if(!stopping) app.quit()});
+    const current=worker;
+    worker.on("exit",()=>{if(current===worker && !stopping) app.quit()});
+    activePort=apiPort;
     save({...keys,workspace:result.workspace,apiPort});
     return {base:"http://"+local+":"+apiPort,setupToken};
   }
@@ -125,7 +133,9 @@ module.exports = function standalone() {
         worker.postMessage("stop");
       });
     }
+    worker=null;
     if(started) await control("stop","-m","fast");
+    started=false;
   }
-  return {start,stop};
+  return require("./backup.cjs").coordinator({root,protect,readKeys,start,stop,closeOrphan});
 };
