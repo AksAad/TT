@@ -1,5 +1,7 @@
 # Settings and audit
 
+In 1.1, Settings → Desktop displays deployment and publisher status. Local export and replacement require a current administrator session checked by the desktop host. First-run recovery requires an empty workspace. Shared mode leaves backup access with the database operator. Revoking a member blocks their next authenticated request. See [shared host boundaries](../docs/SHARED_WORKSPACE.md).
+
 Settings groups organization access, health weights, risk and churn, and connections. Administrators can adjust risk thresholds from 0 to 100. Critical must be at least the outreach threshold. Saved values override deployment defaults at startup and update built-in agents in the running API process. Other replicas need a restart to pick up this change. Check `settings.thresholds_changed` in audit.
 
 ## Provision and verify

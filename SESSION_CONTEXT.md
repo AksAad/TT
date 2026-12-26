@@ -1,6 +1,10 @@
 # Verakis session context
 
-## Current handoff · standalone desktop · 25 December 2026
+## Current handoff · 26 December 2026
+
+Windows 1.1.0 d34fc9c0 is installed side by side. Desktop and Start menu target this build. Close any open earlier instance before relaunching. Code checkpoints e26308c, e4ba252 and b6b2349 cover verified updates, shared hosting, local recovery and desktop controls. Use [shared deployment](docs/SHARED_WORKSPACE.md), [backup](docs/BACKUP.md), [publishing](docs/UPDATES.md) and [QA](docs/ENTERPRISE_QA.md). The test host was disposable. No customer service or signing channel is provisioned. The prior handoff below is historical.
+
+## Previous handoff · standalone desktop · 25 December 2026
 
 Use the installed Desktop or Start menu shortcut. The per-user build f4a8074a starts and stops its own PostgreSQL and Fastify runtime. There is no developer startup command for end users. The first run creates a blank workspace with an administrator chosen by the user. Older external databases remain separate. The desktop installer and ZIP are unsigned and excluded from Git.
 

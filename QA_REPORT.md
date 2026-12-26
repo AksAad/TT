@@ -1,5 +1,9 @@
 # Verakis functional QA
 
+## Windows 1.1.0 d34fc9c0 · 26 December 2026
+
+Build and 276 repository tests passed with disposable fixtures. Nine update tests and two workspace target tests passed separately. The production demo journey and six desktop suites passed, including goals, workflows, layout and voice. Packaged onboarding and restart passed. Installed isolation survived abrupt termination. Two simultaneous packaged clients on one computer shared records over test HTTPS. See [detailed acceptance and limits](docs/ENTERPRISE_QA.md).
+
 ## Standalone enterprise pilot · 25 December 2026
 
 [Enterprise QA report](docs/ENTERPRISE_QA.md) records build f4a8074a, 274 package tests, 192 measured desktop views, isolated journey and Windows package acceptance. See the [compatibility matrix](docs/INTEGRATION_MATRIX.md) for provider-specific limits. Earlier release hashes below are historical.

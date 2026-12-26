@@ -2,7 +2,7 @@
 
 ## Scope
 
-The Windows app provisions one workspace per local application profile. A workspace has its own database identity, database credentials, signing secret and encryption key. Create a separate installation under an isolated OS account or host for another organization. The standalone edition does not support shared remote databases or switching organizations inside one running process. Adding members grants access in the same workspace. It does not synchronize installations across staff computers.
+Choose a local workspace, restore a portable backup on a blank installation, or select **Join an organization** for a [shared HTTPS workspace](../docs/SHARED_WORKSPACE.md). Shared members use one dedicated service and database per organization. Joining requires the administrator-provided origin and UUID, verification of the displayed identity and a restart. A local profile remains separate. Sign out to switch. The following setup steps apply to a new local organization.
 
 ## First launch
 

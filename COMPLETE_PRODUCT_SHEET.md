@@ -1,5 +1,9 @@
 # Verakis product and delivery register
 
+## Desktop 1.1.0 · 26 December 2026
+
+A workstation can run its own offline organization or connect to a [dedicated organization host](docs/SHARED_WORKSPACE.md) after identity verification and restart. Members share customer records through HTTPS, retain private agent memory and use individual permissions. Local administrators have seven rotating cold snapshots, portable encrypted export and recovery. Shared deployments use a separate encrypted PostgreSQL backup utility. Settings shows publisher status. Automatic Windows installation requires a release with a trusted update policy. See [acceptance evidence](docs/ENTERPRISE_QA.md). Earlier version descriptions follow.
+
 Windows packaging now embeds the Verakis name and logo, ships a companion ICO and supports per-user installation with Desktop and Start menu shortcuts. Standalone build f4a8074a bundles Fastify and PostgreSQL 18.7. The offline installer supports one workspace per Windows profile. Setup provisions the organization and administrator, then links membership, CSV mapping, connector configuration, health and risk settings and agent permissions. See [acceptance results](docs/ENTERPRISE_QA.md).
 
 ## Workspace navigation

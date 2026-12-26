@@ -1,5 +1,19 @@
 # Verakis enterprise readiness review · Windows x64 · 25 December 2026
 
+## 1.1.0 pilot results · 26 December 2026
+
+The installed build d34fc9c0 passed on one Windows computer. The per-user installer SHA-256 is `8d04f5c23c32158d1bf1477832678b017dc8ca2f05930e7bdeaf694fed14ddaf`. Both shortcuts resolve to the versioned binary and icon.
+
+| Check | Evidence | Boundary |
+| --- | --- | --- |
+| Shared host | Two simultaneous packaged profiles signed in independently and displayed the same imported account. Untrusted TLS, foreign origin, wrong ID, reader writes and disabled sessions failed. Reader memory excluded the owner's entry. | Disposable HTTPS server with ephemeral certificate trusted only for the fixture. Separate hardware and customer network pending. |
+| Shared recovery | Encrypted dump of a live 18.7 test database restored to a separate empty target. Checked workspace ID, migration grants and account. Wrong key and occupied target refused. | 18.7 dump tool refused a 19.0 server. No production backups scheduled. |
+| Local recovery | Portable archive restored into original and new profiles. Tamper, invalid credentials, wrong key, JWT rotation and safety snapshot rollback tested. Installed profiles rejected foreign sessions and records and recovered from abrupt termination. | Disposable data. No physical reboot or hardware replacement. |
+| Updates | Nine tests exercised signing, replay, expiry, corruption, retry, staging, install failure and restart. Actual offline Setup installed locally. | Mock update transport and installer in automated tests. No live publisher policy, Authenticode certificate or feed. |
+| Existing product | 276 package tests, two discovery tests, demo journey, desktop smoke, workflows, workspace, goals, voice and layout passed. | [Provider evidence](INTEGRATION_MATRIX.md) remains unchanged. No customer writes. |
+
+Proceed with a controlled pilot using [deployment instructions](SHARED_WORKSPACE.md). Keep general availability gated on the outstanding deployment, security and provider checks. The following sections record the previous local-only baseline.
+
 ## Decision
 
 Use this build for a controlled single-workstation pilot with synthetic data. Hold broad production distribution. The installer works offline and the desktop owns its local API and database. Each Windows profile hosts one organization. Employees using different PCs do not automatically join a shared organization. A machine administrator or person with access to the same Windows identity is inside the local trust boundary.

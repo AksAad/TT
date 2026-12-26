@@ -1,5 +1,11 @@
 # Future updates
 
+## Remaining rollout gates · 1.1.0
+
+- Provision a managed HTTPS endpoint per organization, protected credentials and monitored scheduled backups. Repeat [two-client acceptance](docs/SHARED_WORKSPACE.md) from separate physical PCs, including host and workstation reboot and outage recovery.
+- Test organizational retention and recovery objectives with large backups and off-device restoration. Check roles, secrets, integrations and scheduler behavior after cutover.
+- Supply an approved Windows signing identity, publisher key and HTTPS feed. Pilot an actual version upgrade through [signed updates](docs/UPDATES.md). Review licensing and live provider credentials separately. Older backlog entries on missing shared mode and backups predate 1.1.
+
 Review existing seeded deployments for legacy demo credentials. Updating the seed command does not rotate old accounts.
 
 For multi-process deployments, propagate risk threshold edits across API replicas. The current local runtime applies changes in the process handling the save and reloads on startup. Validate organization provisioning and agent permissions with each deployment’s access model.

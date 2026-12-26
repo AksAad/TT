@@ -1,5 +1,7 @@
 # Verakis desktop development
 
+For version 1.1 use [shared deployment](../../docs/SHARED_WORKSPACE.md), [recovery](../../docs/BACKUP.md) and [publishing](../../docs/UPDATES.md). After building run `node --test apps/desktop/updates.test.cjs apps/desktop/workspace-target.test.cjs`. With VERAKIS_DEMO_TEST=1 and a verified packaged ZIP run `node apps/desktop/recovery.test.cjs`. For `node apps/api/shared-journey.cjs` use a disposable loopback PostgreSQL admin URL with role and database creation rights, absolute PG_BIN for matching tools, and OPENSSL pointing to the executable. Set VERAKIS_SHARED_CLIENT_TEST=1 to include both packaged clients. Use no real provider secrets.
+
 For users, run the offline Setup executable and open Verakis. The database and API launch automatically. See [packaging and recovery](../../specs/08-release.md) and [onboarding](../../specs/onboarding.md). The instructions below apply to developers only.
 
 For a local ZIP install after testing, run `pnpm.cmd install:win` from the root to verify the ZIP checksum and install under `%LOCALAPPDATA%\Programs\Verakis`. Search Start for Verakis or open the Desktop shortcut. Keep the full folder together. To remove the install, close the app and remove the two shortcuts and installed build directory. Workspace data is stored separately.

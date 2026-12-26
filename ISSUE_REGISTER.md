@@ -1,5 +1,11 @@
 # Issue register
 
+## 1.1.0 verification · 26 December 2026
+
+- Resolved locally — independent desktop profiles can join the same dedicated service. Tested on one physical Windows host with two packaged clients.
+- Resolved locally — backup export, portable recovery, rollback, wrong password and tamper refusal. Shared dump initially failed against PostgreSQL 19 with 18.7 tooling. Matching 18.7 server and tools passed. Require matching tools for deployment.
+- Open deployment dependencies — customer service, trusted DNS and certificates, managed backup schedule, actual second machine, publisher signing and hosted update feed. Automated update tests use controlled transport and installer doubles.
+
 Later verification supersedes baseline observations.
 
 | ID | Severity | Priority | Module and reproduction | Source and cause | Fix and verification |

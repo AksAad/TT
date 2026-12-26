@@ -1,5 +1,13 @@
 # Integration compatibility and acceptance evidence
 
+## Deployment additions · 1.1.0
+
+| Interface | Verified | Remaining |
+| --- | --- | --- |
+| Shared HTTPS | Real local TLS and PostgreSQL with two packaged Windows clients and separate member credentials | Customer certificate and network, second physical machine |
+| Backup | Real pg_dump and pg_restore 18.7, portable local recovery and account-bound snapshots | Offsite scheduling, disaster rehearsal |
+| Update channel | Real signature and integrity checks with simulated feed and installation, separate offline Setup run | Production publishing and live upgrade |
+
 ## Scope
 
 Use this matrix to decide which connectors can enter a controlled pilot. A public discovery response establishes reachability only. The Google and CRM tests used synthetic credentials and injected HTTP responses. No authenticated provider sandbox, real mailbox, customer account, external message, calendar write or paid model was used. No provider is certified for customer rollout by these tests alone.
