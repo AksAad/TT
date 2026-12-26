@@ -14,6 +14,7 @@ import cors from "@fastify/cors";
 import { ZodError } from "zod";
 import { VerakisError } from "@verakis/core";
 import { loadConfig } from "./config";
+import { checkSharedDatabase, clientOrigin, guardSharedHost, sharedServer } from "./shared";
 import { buildContainer } from "./container";
 import { runMigrations, defaultMigrationsDir } from "./db/migrate";
 import { Pool } from "pg";
@@ -45,6 +46,7 @@ import { registerLlmHealthRoutes } from "./http/routes/llm-health";
 
 export async function main(desktopReady?: (stop:()=>Promise<void>)=>void): Promise<void> {
   const config = loadConfig();
+  const shared = desktopReady ? undefined : sharedServer(config);
   if (!desktopReady) {
     const migrationPool = new Pool({ connectionString: config.DATABASE_URL });
     try {
@@ -56,8 +58,11 @@ export async function main(desktopReady?: (stop:()=>Promise<void>)=>void): Promi
         if(identity.rows[0]?.id!==config.WORKSPACE_ID)
           throw new Error("Configured workspace does not match this database.");
       }
-      const ran = await runMigrations(migrationPool, defaultMigrationsDir());
-      console.log(ran.length ? `Applied migrations: ${ran.join(", ")}` : "Database up to date");
+      if (shared) await checkSharedDatabase(migrationPool);
+      else {
+        const ran = await runMigrations(migrationPool, defaultMigrationsDir());
+        console.log(ran.length ? `Applied migrations: ${ran.join(", ")}` : "Database up to date");
+      }
     } finally {
       await migrationPool.end();
     }
@@ -65,6 +70,7 @@ export async function main(desktopReady?: (stop:()=>Promise<void>)=>void): Promi
   const container = await buildContainer(config);
 
   const app = Fastify({
+    ...(shared && { https:shared.https, requestTimeout:60000, connectionTimeout:120000 }),
     logger: { level: config.NODE_ENV === "production" ? "info" : "debug",
       serializers:{req:(r)=>({method:r.method,path:r.url?.split("?")[0]})},
       redact:["req.headers.authorization","password","accessToken","refreshToken"],
@@ -72,9 +78,10 @@ export async function main(desktopReady?: (stop:()=>Promise<void>)=>void): Promi
     bodyLimit: 25 * 1024 * 1024, // CSV uploads
   });
 
-  await app.register(cors, { methods:["GET","HEAD","POST","PUT","PATCH","DELETE"], origin: desktopReady ? ["verakis://workspace"] : [new URL(config.WEB_BASE_URL).origin, "verakis://workspace",
+  if (shared) guardSharedHost(app,shared.host,container.workspaceId,container.pool);
+  await app.register(cors, { methods:["GET","HEAD","POST","PUT","PATCH","DELETE"], origin: desktopReady || shared ? [clientOrigin] : [new URL(config.WEB_BASE_URL).origin, clientOrigin,
     ...(config.NODE_ENV === "production" ? [] : ["http://127.0.0.1:3100", "http://localhost:3100"])] });
-  if (!desktopReady) {
+  if (!desktopReady && !shared) {
   const swagger = (await import("@fastify/swagger")).default;
   const swaggerUi = (await import("@fastify/swagger-ui")).default;
   await app.register(swagger, {
@@ -91,7 +98,7 @@ export async function main(desktopReady?: (stop:()=>Promise<void>)=>void): Promi
     },
   });
   await app.register(swaggerUi, { routePrefix: "/docs" });
-  } else {
+  } else if (desktopReady) {
     app.addHook("onRequest", async (req,reply)=>{
       if (req.headers.host !== "127.0.0.1:"+config.API_PORT ||
           (req.headers.origin && req.headers.origin !== "verakis://workspace")) {
@@ -134,8 +141,8 @@ export async function main(desktopReady?: (stop:()=>Promise<void>)=>void): Promi
     try {
       await container.pool.query("SELECT 1");
       return { status: "ok", time: new Date().toISOString() };
-    } catch (err) {
-      return { status: "degraded", error: (err as Error).message };
+    } catch {
+      return { status: "degraded" };
     }
   });
 
@@ -194,7 +201,7 @@ export async function main(desktopReady?: (stop:()=>Promise<void>)=>void): Promi
   await app.listen({ port: config.API_PORT, host: config.API_HOST });
   desktopReady?.(()=>shutdown("desktop"));
   app.log.info(`Verakis API listening on ${config.API_HOST}:${config.API_PORT}`);
-  app.log.info(`API docs: http://localhost:${config.API_PORT}/docs`);
+  if (!desktopReady && !shared) app.log.info(`API docs: http://localhost:${config.API_PORT}/docs`);
 }
 
 if (require.main === module) main().catch((err) => {
